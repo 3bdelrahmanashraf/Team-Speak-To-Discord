@@ -32,8 +32,8 @@
 
   /* Text Colors */
   --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --text-secondary: #a5b4fc;
+  --text-muted: #94a3b8;
   --text-inverse: #0f172a;
 
   /* Border Colors */
@@ -234,10 +234,7 @@ body {
   font-family: var(--font-sans);
   font-size: var(--text-xl);
   font-weight: 700;
-  background: var(--brand-gradient);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--brand-discord);
 }
 
 .status-indicator {
@@ -447,10 +444,7 @@ body {
 .page-title {
   font-size: var(--text-xl);
   font-weight: 600;
-  background: var(--brand-gradient);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--brand-discord);
 }
 
 .top-bar-right {
@@ -723,10 +717,7 @@ body {
 .page-header h2 {
   font-size: var(--text-2xl);
   font-weight: 700;
-  background: var(--brand-gradient);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--brand-discord);
 }
 
 .page-header p {
@@ -1693,10 +1684,7 @@ body {
 .auth-title {
   font-size: var(--text-2xl);
   font-weight: 700;
-  background: var(--brand-gradient);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--brand-discord);
 }
 
 .auth-subtitle {
