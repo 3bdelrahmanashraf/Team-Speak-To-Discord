@@ -2,6 +2,7 @@
   "name": "team-speak-to-discord",
   "version": "0.1.0",
   "description": "A high-performance bridge connecting TeamSpeak 3/5 with Discord for bidirectional audio and chat synchronization",
+  "type": "module",
   "main": "dist/bot/index.js",
   "types": "dist/bot/index.d.ts",
   "scripts": {

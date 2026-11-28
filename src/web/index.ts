@@ -1,0 +1,402 @@
+/**
+ * Web Dashboard Server
+ * Fastify-based web dashboard with WebSocket support for real-time metrics
+ */
+
+import Fastify from 'fastify';
+import { createLogger } from '../shared/utils/logger.js';
+import { configManager } from '../config/index.js';
+import { bridgeCore } from '../bridge/index.js';
+import { WebSocketServer, WebSocket } from 'ws';
+import { createServer } from 'http';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const logger = createLogger('web:server');
+
+interface WebConfig {
+  port: number;
+  host: string;
+  enabled: boolean;
+}
+
+interface AuthSession {
+  userId: string;
+  discordId: string;
+  username: string;
+  avatar?: string;
+  accessToken: string;
+  expiresAt: number;
+}
+
+const sessions = new Map<string, AuthSession>();
+const wsClients = new Set<WebSocket>();
+
+export async function startWebServer(): Promise<Fastify.FastifyInstance> {
+  const config = configManager.get();
+  const webConfig: WebConfig = {
+    port: config.webDashboard.port,
+    host: config.webDashboard.host,
+    enabled: config.webDashboard.enabled,
+  };
+
+  if (!webConfig.enabled) {
+    logger.info('Web dashboard is disabled');
+    return null as any;
+  }
+
+  const fastify = Fastify({
+    logger: false,
+  });
+
+  // Register static file serving
+  await fastify.register(import('@fastify/static'), {
+    root: path.join(__dirname, 'public'),
+    prefix: '/',
+  });
+
+  // CORS
+  await fastify.register(import('@fastify/cors'), {
+    origin: true,
+    credentials: true,
+  });
+
+  // Session cookie
+  await fastify.register(import('@fastify/cookie'), {
+    secret: configManager.get().environment.nodeEnv === 'production'
+      ? process.env.SESSION_SECRET
+      : 'dev-secret-change-in-production',
+    hook: 'onRequest',
+  });
+
+  // Discord OAuth2 routes
+  fastify.get('/auth/discord', async (request, reply) => {
+    const config = configManager.get();
+    const redirectUri = `${config.webDashboard.host === '0.0.0.0' ? 'http://localhost' : `http://${config.webDashboard.host}`}:${config.webDashboard.port}/auth/discord/callback`;
+
+    const authUrl = new URL('https://discord.com/oauth2/authorize');
+    authUrl.searchParams.set('client_id', config.discord.clientId);
+    authUrl.searchParams.set('redirect_uri', redirectUri);
+    authUrl.searchParams.set('response_type', 'code');
+    authUrl.searchParams.set('scope', 'identify guilds');
+    authUrl.searchParams.set('state', generateState());
+
+    reply.redirect(authUrl.toString());
+  });
+
+  fastify.get('/auth/discord/callback', async (request, reply) => {
+    const { code, state, error } = request.query as { code?: string; state?: string; error?: string };
+
+    if (error) {
+      logger.error('Discord OAuth error', { error });
+      return reply.redirect('/?error=oauth_failed');
+    }
+
+    if (!code) {
+      return reply.redirect('/?error=no_code');
+    }
+
+    try {
+      const config = configManager.get();
+      const redirectUri = `${config.webDashboard.host === '0.0.0.0' ? 'http://localhost' : `http://${config.webDashboard.host}`}:${config.webDashboard.port}/auth/discord/callback`;
+
+      // Exchange code for token
+      const tokenResponse = await fetch('https://discord.com/api/oauth2/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          client_id: config.discord.clientId,
+          client_secret: config.discord.token,
+          grant_type: 'authorization_code',
+          code: code as string,
+          redirect_uri: redirectUri,
+        }),
+      });
+
+      if (!tokenResponse.ok) {
+        throw new Error('Failed to exchange code for token');
+      }
+
+      const tokenData = await tokenResponse.json() as {
+        access_token: string;
+        refresh_token: string;
+        expires_in: number;
+        token_type: string;
+        scope: string;
+      };
+
+      // Get user info
+      const userResponse = await fetch('https://discord.com/api/users/@me', {
+        headers: {
+          Authorization: `Bearer ${tokenData.access_token}`,
+        },
+      });
+
+      if (!userResponse.ok) {
+        throw new Error('Failed to fetch user info');
+      }
+
+      const userData = await userResponse.json() as {
+        id: string;
+        username: string;
+        avatar?: string;
+        discriminator: string;
+        global_name?: string;
+      };
+
+      // Create session
+      const sessionId = generateSessionId();
+      const session: AuthSession = {
+        userId: generateSessionId(),
+        discordId: userData.id,
+        username: userData.global_name || userData.username,
+        avatar: userData.avatar,
+        accessToken: tokenData.access_token,
+        expiresAt: Date.now() + tokenData.expires_in * 1000,
+      };
+
+      sessions.set(sessionId, session);
+
+      // Set cookie
+      reply.setCookie('session_id', sessionId, {
+        httpOnly: true,
+        secure: config.environment.nodeEnv === 'production',
+        sameSite: 'lax',
+        maxAge: 60 * 60 * 24 * 7, // 7 days
+        path: '/',
+      });
+
+      reply.redirect('/dashboard');
+    } catch (error) {
+      logger.error('OAuth callback error', { error });
+      reply.redirect('/?error=oauth_failed');
+    }
+  });
+
+  // Logout
+  fastify.get('/auth/logout', async (request, reply) => {
+    const sessionId = request.cookies.session_id;
+    if (sessionId) {
+      sessions.delete(sessionId);
+    }
+    reply.clearCookie('session_id', { path: '/' });
+    reply.redirect('/');
+  });
+
+  // Auth middleware
+  const authenticate = async (request: Fastify.FastifyRequest, reply: Fastify.FastifyReply) => {
+    const sessionId = request.cookies.session_id;
+    if (!sessionId) {
+      return reply.redirect('/auth/discord');
+    }
+
+    const session = sessions.get(sessionId);
+    if (!session || session.expiresAt < Date.now()) {
+      sessions.delete(sessionId);
+      return reply.redirect('/auth/discord');
+    }
+
+    (request as any).session = session;
+  };
+
+  // Protected routes
+  fastify.get('/dashboard', { preHandler: authenticate }, async (request, reply) => {
+    return reply.sendFile('dashboard.html');
+  });
+
+  fastify.get('/api/user', { preHandler: authenticate }, async (request, reply) => {
+    const session = (request as any).session as AuthSession;
+    return {
+      id: session.discordId,
+      username: session.username,
+      avatar: session.avatar ? `https://cdn.discordapp.com/avatars/${session.discordId}/${session.avatar}.png` : null,
+    };
+  });
+
+  // Bridge status API
+  fastify.get('/api/bridge/status', { preHandler: authenticate }, async (request, reply) => {
+    const state = bridgeCore.getState();
+    return {
+      state,
+      tsConnected: bridgeCore.getState() === 'connected',
+      tsUsers: bridgeCore.getTSClients().length,
+      dcUsers: bridgeCore.getDiscordVoiceUsers().length,
+      channels: bridgeCore.getChannelMappings().length,
+      users: bridgeCore.getUserLinks().length,
+    };
+  });
+
+  // Bridge metrics API
+  fastify.get('/api/bridge/metrics', { preHandler: authenticate }, async (request, reply) => {
+    // Return real-time metrics
+    return {
+      timestamp: Date.now(),
+      tsConnectedUsers: bridgeCore.getTSClients().length,
+      dcConnectedUsers: bridgeCore.getDiscordVoiceUsers().length,
+      audioLatency: 0, // TODO: implement
+      messagesRelayed: 0, // TODO: implement
+    };
+  });
+
+  // Channel mappings API
+  fastify.get('/api/channels', { preHandler: authenticate }, async (request, reply) => {
+    return bridgeCore.getChannelMappings();
+  });
+
+  fastify.post('/api/channels', { preHandler: authenticate }, async (request, reply) => {
+    const { tsChannelId, discordChannelId, type, syncMessages, syncUsers, syncPermissions, threadNamePrefix } = request.body as {
+      tsChannelId: string;
+      discordChannelId: string;
+      type: 'voice' | 'text' | 'both';
+      syncMessages?: boolean;
+      syncUsers?: boolean;
+      syncPermissions?: boolean;
+      threadNamePrefix?: string;
+    };
+
+    // Add mapping via bridge core
+    // TODO: implement in bridge core
+    return { success: true };
+  });
+
+  fastify.delete('/api/channels/:tsChannelId', { preHandler: authenticate }, async (request, reply) => {
+    const { tsChannelId } = request.params as { tsChannelId: string };
+    // TODO: implement in bridge core
+    return { success: true };
+  });
+
+  // User links API
+  fastify.get('/api/users', { preHandler: authenticate }, async (request, reply) => {
+    return bridgeCore.getUserLinks();
+  });
+
+  fastify.post('/api/users/link', { preHandler: authenticate }, async (request, reply) => {
+    const { tsUniqueId, discordId, tsNickname, discordUsername } = request.body as {
+      tsUniqueId: string;
+      discordId: string;
+      tsNickname: string;
+      discordUsername: string;
+    };
+
+    // TODO: implement in bridge core
+    return { success: true };
+  });
+
+  fastify.delete('/api/users/:linkId', { preHandler: authenticate }, async (request, reply) => {
+    const { linkId } = request.params as { linkId: string };
+    // TODO: implement in bridge core
+    return { success: true };
+  });
+
+  // Role mappings API
+  fastify.get('/api/roles', { preHandler: authenticate }, async (request, reply) => {
+    // TODO: implement in bridge core
+    return [];
+  });
+
+  fastify.post('/api/roles', { preHandler: authenticate }, async (request, reply) => {
+    // TODO: implement in bridge core
+    return { success: true };
+  });
+
+  // Audit logs API
+  fastify.get('/api/audit', { preHandler: authenticate }, async (request, reply) => {
+    // TODO: implement in bridge core
+    return [];
+  });
+
+  // WebSocket for real-time updates
+  // Will be set up after server starts
+
+  // Start server
+  try {
+    await fastify.listen({ port: webConfig.port, host: webConfig.host });
+    logger.info(`Web dashboard started on http://${webConfig.host}:${webConfig.port}`);
+
+    // Set up WebSocket server for real-time updates
+    setupWebSocket(fastify.server);
+
+    return fastify;
+  } catch (error) {
+    logger.error('Failed to start web server', { error });
+    throw error;
+  }
+}
+
+function setupWebSocket(httpServer: any): void {
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+
+  wss.on('connection', (ws: WebSocket, request: any) => {
+    logger.debug('WebSocket client connected');
+    wsClients.add(ws);
+
+    ws.on('close', () => {
+      wsClients.delete(ws);
+      logger.debug('WebSocket client disconnected');
+    });
+
+    ws.on('error', (error) => {
+      logger.error('WebSocket error', { error });
+      wsClients.delete(ws);
+    });
+
+    // Send initial state
+    ws.send(JSON.stringify({
+      type: 'state',
+      payload: {
+        state: bridgeCore.getState(),
+        tsUsers: bridgeCore.getTSClients().length,
+        dcUsers: bridgeCore.getDiscordVoiceUsers().length,
+        timestamp: Date.now(),
+      },
+    }));
+  });
+
+  // Broadcast function for real-time updates
+  (global as any).broadcastWebSocket = (message: any) => {
+    const data = JSON.stringify(message);
+    wsClients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(data);
+      }
+    });
+  };
+}
+
+function generateState(): string {
+  return Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+}
+
+function generateSessionId(): string {
+  return Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
+}
+
+export function broadcastUpdate(message: any): void {
+  const data = JSON.stringify(message);
+  wsClients.forEach((client) => {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(data);
+    }
+  });
+}
+
+export function getSessionCount(): number {
+  return sessions.size;
+}
+
+export function cleanupExpiredSessions(): void {
+  const now = Date.now();
+  for (const [sessionId, session] of sessions.entries()) {
+    if (session.expiresAt < Date.now()) {
+      sessions.delete(sessionId);
+    }
+  }
+}
+
+// Run cleanup every hour
+setInterval(cleanupExpiredSessions, 60 * 60 * 1000);

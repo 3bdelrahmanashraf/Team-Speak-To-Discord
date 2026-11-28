@@ -3,8 +3,10 @@
  * Uses Pino for structured logging
  */
 
-import pino, { Logger, LogLevel } from 'pino';
+import pino, { Logger } from 'pino';
 import { configManager } from '../config/index.js';
+
+type LogLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';
 
 let loggerInstance: Logger | null = null;
 
@@ -14,7 +16,7 @@ export function createLogger(name?: string): Logger {
   }
 
   const config = configManager.get();
-  const logLevel: LogLevel = config.bridge.logLevel;
+  const logLevel: LogLevel = config.bridge.logLevel as LogLevel;
 
   const transport = pino.transport({
     target: 'pino-pretty',
@@ -85,4 +87,4 @@ export const log = {
     logger.info({ audit: { action, userId, ...details } }, `Audit: ${action} by ${userId}`),
 };
 
-export type { Logger, LogLevel } from 'pino';
+export type { Logger } from 'pino';

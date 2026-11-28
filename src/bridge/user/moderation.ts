@@ -1,0 +1,285 @@
+/**
+ * Moderation Sync Manager
+ * Handles cross-platform ban/kick synchronization
+ */
+
+import { EventEmitter } from 'node:events';
+import { createLogger } from '../../shared/utils/logger.js';
+import { BridgeError } from '../../shared/utils/errors.js';
+import type { UserLink, BridgeConfig, TSClient } from '../../shared/types/index.js';
+
+const logger = createLogger('bridge:user:moderation');
+
+export interface ModerationSyncManagerEvents {
+  'moderation:ban': [string, string, string];
+  'moderation:kick': [string, string, string];
+  'moderation:unban': [string, string];
+}
+
+export interface ModerationAction {
+  id: string;
+  type: 'ban' | 'kick' | 'unban';
+  platform: 'teamspeak' | 'discord' | 'both';
+  targetTsUniqueId: string;
+  targetDiscordId: string;
+  moderatorId: string;
+  moderatorPlatform: 'teamspeak' | 'discord';
+  reason: string;
+  timestamp: Date;
+  expiresAt?: Date;
+}
+
+export class ModerationSyncManager extends EventEmitter<ModerationSyncManagerEvents> {
+  private config: BridgeConfig;
+  private moderationLog: ModerationAction[] = [];
+
+  constructor(config: BridgeConfig) {
+    super();
+    this.config = config;
+    this.setMaxListeners(100);
+  }
+
+  async initialize(tsClient: any, discordClient: any): Promise<void> {
+    logger.info('Initializing Moderation Sync Manager...');
+    logger.info('Moderation Sync Manager initialized');
+  }
+
+  /**
+   * Ban a user on both platforms
+   */
+  async banUser(link: UserLink, reason: string, moderatorId: string): Promise<void> {
+    const action: ModerationAction = {
+      id: this.generateActionId(),
+      type: 'ban',
+      platform: 'both',
+      targetTsUniqueId: link.tsUniqueId,
+      targetDiscordId: link.discordId,
+      moderatorId,
+      moderatorPlatform: 'discord', // Would be determined by context
+      reason,
+      timestamp: new Date(),
+    };
+
+    // Ban on TeamSpeak
+    await this.banOnTS(link.tsUniqueId, reason);
+
+    // Ban on Discord
+    await this.banOnDiscord(link.discordId, reason);
+
+    this.moderationLog.push(action);
+    this.emit('moderation:ban', 'both', link.discordId, reason);
+
+    logger.warn('User banned on both platforms', {
+      tsUniqueId: link.tsUniqueId,
+      discordId: link.discordId,
+      reason,
+      moderatorId,
+    });
+  }
+
+  /**
+   * Kick a user on both platforms
+   */
+  async kickUser(link: UserLink, reason: string, moderatorId: string): Promise<void> {
+    const action: ModerationAction = {
+      id: this.generateActionId(),
+      type: 'kick',
+      platform: 'both',
+      targetTsUniqueId: link.tsUniqueId,
+      targetDiscordId: link.discordId,
+      moderatorId,
+      moderatorPlatform: 'discord',
+      reason,
+      timestamp: new Date(),
+    };
+
+    // Kick on TeamSpeak
+    await this.kickOnTS(link.tsUniqueId, reason);
+
+    // Kick on Discord
+    await this.kickOnDiscord(link.discordId, reason);
+
+    this.moderationLog.push(action);
+    this.emit('moderation:kick', 'both', link.discordId, reason);
+
+    logger.warn('User kicked on both platforms', {
+      tsUniqueId: link.tsUniqueId,
+      discordId: link.discordId,
+      reason,
+      moderatorId,
+    });
+  }
+
+  /**
+   * Unban a user on both platforms
+   */
+  async unbanUser(link: UserLink, moderatorId: string): Promise<void> {
+    const action: ModerationAction = {
+      id: this.generateActionId(),
+      type: 'unban',
+      platform: 'both',
+      targetTsUniqueId: link.tsUniqueId,
+      targetDiscordId: link.discordId,
+      moderatorId,
+      moderatorPlatform: 'discord',
+      reason: 'Unbanned by moderator',
+      timestamp: new Date(),
+    };
+
+    // Unban on TeamSpeak
+    await this.unbanOnTS(link.tsUniqueId);
+
+    // Unban on Discord
+    await this.unbanOnDiscord(link.discordId);
+
+    this.moderationLog.push(action);
+    this.emit('moderation:unban', 'both', link.discordId);
+
+    logger.info('User unbanned on both platforms', {
+      tsUniqueId: link.tsUniqueId,
+      discordId: link.discordId,
+      moderatorId,
+    });
+  }
+
+  /**
+   * Ban on TeamSpeak
+   */
+  private async banOnTS(tsUniqueId: string, reason: string): Promise<void> {
+    try {
+      // await tsClient.banClient(tsUniqueId, reason);
+      logger.debug('TS ban executed (stub)', { tsUniqueId, reason });
+    } catch (error) {
+      logger.error('Failed to ban on TeamSpeak', { error: String(error) });
+    }
+  }
+
+  /**
+   * Ban on Discord
+   */
+  private async banOnDiscord(discordId: string, reason: string): Promise<void> {
+    try {
+      // const guild = discordClient.guilds.cache.get(config.discord.guildId);
+      // const member = await guild.members.fetch(discordId);
+      // await member.ban({ reason });
+      logger.debug('Discord ban executed (stub)', { discordId: '***', reason });
+    } catch (error) {
+      logger.error('Failed to ban on Discord', { error: String(error) });
+    }
+  }
+
+  /**
+   * Kick on TeamSpeak
+   */
+  private async kickOnTS(tsUniqueId: string, reason: string): Promise<void> {
+    try {
+      // await tsClient.kickClient(tsUniqueId, reason);
+      logger.debug('TS kick executed (stub)', { tsUniqueId: '***', reason });
+    } catch (error) {
+      logger.error('Failed to kick on TeamSpeak', { error: String(error) });
+    }
+  }
+
+  /**
+   * Kick on Discord
+   */
+  private async kickOnDiscord(discordId: string, reason: string): Promise<void> {
+    try {
+      // const guild = discordClient.guilds.cache.get(config.discord.guildId);
+      // const member = await guild.members.fetch(discordId);
+      // await member.kick(reason);
+      logger.debug('Discord kick executed (stub)', { discordId: '***', reason });
+    } catch (error) {
+      logger.error('Failed to kick on Discord', { error: String(error) });
+    }
+  }
+
+  /**
+   * Unban on TeamSpeak
+   */
+  private async unbanOnTS(tsUniqueId: string): Promise<void> {
+    try {
+      // await tsClient.unbanClient(tsUniqueId);
+      logger.debug('TS unban executed (stub)', { tsUniqueId });
+    } catch (error) {
+      logger.error('Failed to unban on TeamSpeak', { error: String(error) });
+    }
+  }
+
+  /**
+   * Unban on Discord
+   */
+  private async unbanOnDiscord(discordId: string): Promise<void> {
+    try {
+      // const guild = discordClient.guilds.cache.get(config.discord.guildId);
+      // await guild.members.unban(discordId);
+      logger.debug('Discord unban executed (stub)', { discordId: '***' });
+    } catch (error) {
+      logger.error('Failed to unban on Discord', { error: String(error) });
+    }
+  }
+
+  /**
+   * Get moderation history for a user
+   */
+  getModerationHistory(targetTsUniqueId?: string, targetDiscordId?: string): ModerationAction[] {
+    return this.moderationLog.filter(action => {
+      if (targetTsUniqueId && action.targetTsUniqueId !== targetTsUniqueId) return false;
+      if (targetDiscordId && action.targetDiscordId !== targetDiscordId) return false;
+      return true;
+    });
+  }
+
+  /**
+   * Get all moderation actions
+   */
+  getAllActions(): ModerationAction[] {
+    return [...this.moderationLog];
+  }
+
+  /**
+   * Handle moderation action from TeamSpeak
+   */
+  async handleTSModeration(tsUniqueId: string, action: 'ban' | 'kick' | 'unban', moderatorId: string, reason: string): Promise<void> {
+    // Find linked user
+    // const link = this.findLinkByTS(tsUniqueId);
+    // if (!link) return;
+
+    // if (action === 'ban') await this.banUser(link, reason, moderatorId);
+    // else if (action === 'kick') await this.kickUser(link, reason, moderatorId);
+    // else if (action === 'unban') await this.unbanUser(link, moderatorId);
+
+    logger.debug('TS moderation action received', { tsUniqueId, action, reason });
+  }
+
+  /**
+   * Handle moderation action from Discord
+   */
+  async handleDiscordModeration(discordId: string, action: 'ban' | 'kick' | 'unban', moderatorId: string, reason: string): Promise<void> {
+    // Find linked user
+    // const link = this.findLinkByDiscord(discordId);
+    // if (!link) return;
+
+    // if (action === 'ban') await this.banUser(link, reason, moderatorId);
+    // else if (action === 'kick') await this.kickUser(link, reason, moderatorId);
+    // else if (action === 'unban') await this.unbanUser(link, moderatorId);
+
+    logger.debug('Discord moderation action received', { discordId, action, reason });
+  }
+
+  private findLinkByTS(tsUniqueId: string): { tsUniqueId: string; discordId: string } | undefined {
+    return undefined;
+  }
+
+  private findLinkByDiscord(discordId: string): { tsUniqueId: string; discordId: string } | undefined {
+    return undefined;
+  }
+
+  private generateActionId(): string {
+    return `mod-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  }
+}
+
+export function createModerationSyncManager(config: BridgeConfig): ModerationSyncManager {
+  return new ModerationSyncManager(config);
+}

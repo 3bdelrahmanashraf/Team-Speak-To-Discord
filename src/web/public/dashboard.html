@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="TeamSpeak ↔ Discord Bridge Dashboard">
+  <title>TS↔DC Bridge | Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/dashboard.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="logo">
+          <svg class="logo-icon" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="logoGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#5865F2"/>
+                <stop offset="100%" stop-color="#0099E1"/>
+              </linearGradient>
+            </defs>
+            <path d="M16 2L4 8v16l12 6 12-6V8L16 2zm0 2.5L14.5 7 4 11.5v11l10.5 5.5 10.5-5.5V11.5L16 7.5v-5.5z" fill="url(#logoGradient)"/>
+            <path d="M16 7.5l-8 3.75v10l8 3.75 8-3.75v-10-8 3.75z" fill="white" opacity="0.2"/>
+          </svg>
+          <span class="logo-text">TS↔DC Bridge</span>
+        </div>
+        <div class="status-indicator">
+          <span class="status-dot" id="connectionStatus"></span>
+          <span class="status-text" id="connectionText">Disconnected</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" role="navigation" aria-label="Main navigation">
+        <ul class="nav-list">
+          <li class="nav-item">
+            <a href="/dashboard" class="nav-link active" data-page="overview">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="7" height="7" rx="1"/>
+                <rect x="14" y="3" width="7" height="7" rx="1"/>
+                <rect x="3" y="14" width="7" height="7" rx="1"/>
+                <rect x="14" y="14" width="7" height="7" rx="1"/>
+              </svg>
+              <span>Overview</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a href="/dashboard/channels" class="nav-link" data-page="channels">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+              </svg>
+              <span>Channels</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a href="/dashboard/users" class="nav-link" data-page="users">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                <circle cx="9" cy="7" r="4"/>
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+              </svg>
+              <span>Users</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a href="/dashboard/roles" class="nav-link" data-page="roles">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              </svg>
+              <span>Roles</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a href="/dashboard/audit" class="nav-link" data-page="audit">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="16" y1="13" x2="8" y2="13"/>
+                <line x1="16" y1="17" x2="8" y2="17"/>
+                <polyline points="10 19 12 19 12 19"/>
+              </svg>
+              <span>Audit Log</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a href="/dashboard/settings" class="nav-link" data-page="settings">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-1.82.33H12"/>
+              </svg>
+              <span>Settings</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="version-info">
+          <span class="version-label">Version</span>
+          <span class="version-value" id="versionNumber">0.1.0</span>
+        </div>
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">
+          <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="5"/>
+            <line x1="12" y1="1" x2="12" y2="3"/>
+            <line x1="12" y1="21" x2="12" y2="23"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+            <line x1="1" y1="12" x2="3" y2="12"/>
+            <line x1="21" y1="12" x2="23" y2="12"/>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+          </svg>
+          <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content" role="main">
+      <!-- Top Bar -->
+      <header class="top-bar">
+        <div class="top-bar-left">
+          <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="12" x2="21" y2="12"/>
+              <line x1="3" y1="6" x2="21" y2="6"/>
+              <line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
+          <h1 class="page-title" id="pageTitle">Overview</h1>
+        </div>
+        <div class="top-bar-right">
+          <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="search" placeholder="Search..." aria-label="Search" id="searchInput">
+          </div>
+          <div class="notifications-btn" id="notificationsBtn" aria-label="Notifications">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.4 0"/>
+            </svg>
+            <span class="notification-badge" id="notificationBadge">0</span>
+          </div>
+          <div class="user-menu" id="userMenu">
+            <button class="user-avatar" id="userAvatarBtn" aria-label="User menu">
+              <img id="userAvatar" src="" alt="" class="avatar-image">
+              <svg class="chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </button>
+            <div class="user-dropdown" id="userDropdown">
+              <div class="dropdown-header">
+                <img id="dropdownAvatar" src="" alt="" class="dropdown-avatar">
+                <div class="dropdown-user-info">
+                  <span class="dropdown-username" id="dropdownUsername">User</span>
+                  <span class="dropdown-role" id="dropdownRole">Administrator</span>
+                </div>
+              </div>
+              <div class="dropdown-divider"></div>
+              <a href="/dashboard/profile" class="dropdown-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                  <circle cx="12" cy="7" r="4"/>
+                </svg>
+                <span>Profile</span>
+              </a>
+              <a href="/dashboard/settings" class="dropdown-item">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="3"/>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-1.82.33H12"/>
+                </svg>
+                <span>Settings</span>
+              </a>
+              <div class="dropdown-divider"></div>
+              <button class="dropdown-item logout-btn" id="logoutBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                  <polyline points="16 17 21 12 16 7"/>
+                  <line x1="21" y1="12" x2="9" y2="12"/>
+                </svg>
+                <span>Logout</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Page Content -->
+      <div class="page-content" id="pageContent">
+        <!-- Overview Page -->
+        <section class="page" id="page-overview" data-page="overview">
+          <!-- Stats Grid -->
+          <div class="stats-grid" id="statsGrid">
+            <article class="stat-card" data-stat="ts-users">
+              <div class="stat-icon ts-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                  <circle cx="9" cy="7" r="4"/>
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+              </div>
+              <div class="stat-content">
+                <span class="stat-label">TeamSpeak Users</span>
+                <span class="stat-value" id="stat-ts-users">0</span>
+                <span class="stat-trend" id="trend-ts-users">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="23 6 12 17 1 6"/>
+                  </svg>
+                  <span class="trend-value" id="trend-value-ts">+0%</span>
+                </span>
+              </div>
+            </article>
+
+            <article class="stat-card" data-stat="dc-users">
+              <div class="stat-icon dc-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                  <circle cx="9" cy="7" r="4"/>
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+              </div>
+              <div class="stat-content">
+                <span class="stat-label">Discord Users</span>
+                <span class="stat-value" id="stat-dc-users">0</span>
+                <span class="stat-trend" id="trend-dc-users">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="23 6 12 17 1 6"/>
+                  </svg>
+                  <span class="trend-value" id="trend-value-dc">+0%</span>
+                </span>
+              </div>
+            </article>
+
+            <article class="stat-card" data-stat="channels">
+              <div class="stat-icon channels-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="7" height="7" rx="1"/>
+                  <rect x="14" y="3" width="7" height="7" rx="1"/>
+                  <rect x="3" y="14" width="7" height="7" rx="1"/>
+                  <rect x="14" y="14" width="7" height="7" rx="1"/>
+                </svg>
+              </div>
+              <div class="stat-content">
+                <span class="stat-label">Mapped Channels</span>
+                <span class="stat-value" id="stat-channels">0</span>
+                <span class="stat-trend neutral">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                  <span class="trend-value">—</span>
+                </span>
+              </div>
+            </article>
+
+            <article class="stat-card" data-stat="links">
+              <div class="stat-icon links-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+                </svg>
+              </div>
+              <div class="stat-content">
+                <span class="stat-label">Linked Users</span>
+                <span class="stat-value" id="stat-links">0</span>
+                <span class="stat-trend neutral">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                  <span class="trend-value">—</span>
+                </span>
+              </div>
+            </article>
+          </div>
+
+          <!-- Charts Section -->
+          <div class="charts-grid">
+            <section class="chart-card">
+              <header class="chart-header">
+                <h2>Connection Status (24h)</h2>
+                <div class="chart-controls">
+                  <select id="timeRange" class="chart-select">
+                    <option value="1h">1 Hour</option>
+                    <option value="6h">6 Hours</option>
+                    <option value="24h" selected>24 Hours</option>
+                    <option value="7d">7 Days</option>
+                  </select>
+                </div>
+              </header>
+              <div class="chart-container">
+                <canvas id="connectionChart" width="800" height="300"></canvas>
+              </div>
+            </section>
+
+            <section class="chart-card">
+              <header class="chart-header">
+                <h2>Audio Latency</h2>
+                <div class="chart-controls">
+                  <select id="latencyRange" class="chart-select">
+                    <option value="1h">1 Hour</option>
+                    <option value="6h">6 Hours</option>
+                    <option value="24h" selected>24 Hours</option>
+                  </select>
+                </div>
+              </header>
+              <div class="chart-container">
+                <canvas id="latencyChart" width="800" height="300"></canvas>
+              </div>
+            </section>
+          </div>
+
+          <!-- Recent Activity -->
+          <section class="activity-section">
+            <header class="section-header">
+              <h2>Recent Activity</h2>
+              <button class="btn btn-ghost" id="viewAllActivity">View All</button>
+            </header>
+            <div class="activity-list" id="activityList">
+              <div class="activity-empty">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <circle cx="12" cy="12" r="10"/>
+                  <polyline points="12 6 12 12 16 14"/>
+                </svg>
+                <p>No recent activity</p>
+                <span>Activity will appear here once the bridge is running</span>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <!-- Channels Page -->
+        <section class="page hidden" id="page-channels" data-page="channels">
+          <header class="page-header">
+            <div>
+              <h2>Channel Mappings</h2>
+              <p>Manage TeamSpeak ↔ Discord channel mappings</p>
+            </div>
+            <button class="btn btn-primary" id="addChannelBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="12" y1="5" x2="12" y2="19"/>
+                <line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              <span>Add Mapping</span>
+            </button>
+          </header>
+          <div class="table-container">
+            <table class="data-table" id="channelsTable">
+              <thead>
+                <tr>
+                  <th>TeamSpeak Channel</th>
+                  <th>Discord Channel</th>
+                  <th>Type</th>
+                  <th>Sync Messages</th>
+                  <th>Sync Users</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </thead>
+                <tbody id="channelsTableBody">
+                  <tr class="empty-row">
+                    <td colspan="7" class="empty-state">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <rect x="3" y="3" width="7" height="7" rx="1"/>
+                        <rect x="14" y="3" width="7" height="7" rx="1"/>
+                        <rect x="3" y="14" width="7" height="7" rx="1"/>
+                        <rect x="14" y="14" width="7" height="7" rx="1"/>
+                      </svg>
+                      <p>No channel mappings configured</p>
+                      <button class="btn btn-primary btn-sm" id="addFirstChannel">Create First Mapping</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </table>
+          </div>
+        </section>
+
+        <!-- Users Page -->
+        <section class="page hidden" id="page-users" data-page="users">
+          <header class="page-header">
+            <div>
+              <h2>Linked Users</h2>
+              <p>Manage TeamSpeak ↔ Discord user links</p>
+            </div>
+            <button class="btn btn-primary" id="addUserBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v10"/>
+                <line x1="12" y1="16" x2="12" y2="16"/>
+              </svg>
+              <span>Link User</span>
+            </button>
+          </header>
+          <div class="table-container">
+            <table class="data-table" id="usersTable">
+              <thead>
+                <tr>
+                  <th>TeamSpeak User</th>
+                  <th>Discord User</th>
+                  <th>Status</th>
+                  <th>Linked Since</th>
+                  <th>Actions</th>
+                </thead>
+                <tbody id="usersTableBody">
+                  <tr class="empty-row">
+                    <td colspan="5" class="empty-state">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                        <circle cx="9" cy="7" r="4"/>
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                      </svg>
+                      <p>No linked users</p>
+                      <button class="btn btn-primary btn-sm" id="linkFirstUser">Link First User</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Roles Page -->
+        <section class="page hidden" id="page-roles" data-page="roles">
+          <header class="page-header">
+            <div>
+              <h2>Role Mappings</h2>
+              <p>Map TeamSpeak server groups to Discord roles</p>
+            </div>
+            <button class="btn btn-primary" id="addRoleBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              </svg>
+              <span>Add Mapping</span>
+            </button>
+          </header>
+          <div class="table-container">
+            <table class="data-table" id="rolesTable">
+              <thead>
+                <tr>
+                  <th>TeamSpeak Group</th>
+                  <th>Discord Role</th>
+                  <th>Sync Enabled</th>
+                  <th>Actions</th>
+                </thead>
+                <tbody id="rolesTableBody">
+                  <tr class="empty-row">
+                    <td colspan="4" class="empty-state">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                      </svg>
+                      <p>No role mappings configured</p>
+                      <button class="btn btn-primary btn-sm" id="addFirstRole">Create First Mapping</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Audit Log Page -->
+        <section class="page hidden" id="page-audit" data-page="audit">
+          <header class="page-header">
+            <div>
+              <h2>Audit Log</h2>
+              <p>View bridge activity and administrative actions</p>
+            </div>
+            <div class="filter-group">
+              <select class="filter-select" id="auditFilter">
+                <option value="all">All Actions</option>
+                <option value="link">User Links</option>
+                <option value="channel">Channel Mappings</option>
+                <option value="role">Role Mappings</option>
+                <option value="moderation">Moderation</option>
+              </select>
+            </div>
+          </header>
+          <div class="table-container">
+            <table class="data-table" id="auditTable">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Action</th>
+                  <th>User</th>
+                  <th>Details</th>
+                  <th>IP</th>
+                </thead>
+                <tbody id="auditTableBody">
+                  <tr class="empty-row">
+                    <td colspan="5" class="empty-state">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="16" y1="13" x2="8" y2="13"/>
+                        <line x1="16" y1="17" x2="8" y2="17"/>
+                        <polyline points="10 19 12 19 12 19"/>
+                      </svg>
+                      <p>No audit entries yet</p>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Settings Page -->
+        <section class="page hidden" id="page-settings" data-page="settings">
+          <header class="page-header">
+            <h2>Settings</h2>
+            <p>Configure bridge behavior and integrations</p>
+          </header>
+          <div class="settings-grid">
+            <section class="settings-section">
+              <h3>Bridge Settings</h3>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <h4>Auto-Reconnect</h3>
+                  <p>Automatically reconnect to TeamSpeak and Discord on disconnect</p>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="autoReconnect" checked>
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <h4>Auto-Link Users</h3>
+                  <p>Automatically link users when they join with matching names</p>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="autoLink">
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <h4>Sync Nicknames</h3>
+                  <p>Keep nicknames synchronized between platforms</p>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="syncNicknames" checked>
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <h4>Rich Presence</h3>
+                  <p>Show bridge status in Discord Rich Presence</p>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="richPresence" checked>
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+            </section>
+
+            <section class="settings-section">
+              <h3>Audio Settings</h3>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <h4>Audio Quality</h4>
+                  <p>Bitrate for audio streaming</p>
+                </div>
+                <select id="audioQuality" class="select">
+                  <option value="low">Low (24 kbps)</option>
+                  <option value="medium" selected>Medium (48 kbps)</option>
+                  <option value="high">High (64 kbps)</option>
+                  <option value="ultra">Ultra (128 kbps)</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <h4>Voice Activity Detection</h3>
+                  <p>Only transmit when someone is speaking</p>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="vadEnabled" checked>
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <h4>Noise Suppression</h3>
+                  <p>Reduce background noise</p>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="noiseSuppression" checked>
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+            </section>
+
+            <section class="settings-section">
+              <h3>Discord Integration</h3>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <h4>Guild ID</h3>
+                  <p>Discord server ID for the bridge</p>
+                </div>
+                <input type="text" id="guildId" class="input" placeholder="Enter Guild ID" readonly>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <h4>Bot Token</h3>
+                  <p>Discord bot token (hidden)</p>
+                </div>
+                <input type="password" id="botToken" class="input" placeholder="••••••••" readonly>
+              </div>
+            </section>
+
+            <section class="settings-section">
+              <h3>TeamSpeak Integration</h3>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <h4>Server Host</h3>
+                  <p>TeamSpeak server address</p>
+                </div>
+                <input type="text" id="tsHost" class="input" placeholder="Enter TS Host" readonly>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <h4>Query Port</h3>
+                  <p>TeamSpeak ServerQuery port</p>
+                </div>
+                <input type="number" id="tsPort" class="input" placeholder="10011" readonly>
+              </div>
+            </section>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modals -->
+  <div class="modal-overlay hidden" id="channelModal">
+    <div class="modal">
+      <header class="modal-header">
+        <h3 id="channelModalTitle">Add Channel Mapping</h3>
+        <button class="modal-close" id="closeChannelModal" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </header>
+      <form class="modal-form" id="channelForm">
+        <div class="form-group">
+          <label for="tsChannelSelect">TeamSpeak Channel</label>
+          <select id="tsChannelSelect" class="select" required>
+            <option value="">Select TeamSpeak Channel</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="dcChannelSelect">Discord Channel</label>
+          <select id="dcChannelSelect" class="select" required>
+            <option value="">Select Discord Channel</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="channelType">Type</label>
+          <select id="channelType" class="select" required>
+            <option value="both">Both (Voice & Text)</option>
+            <option value="voice">Voice Only</option>
+            <option value="text">Text Only</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="toggle">
+              <input type="checkbox" id="syncMessages" checked>
+              <span class="toggle-slider"></span>
+              <span>Sync Messages</span>
+            </label>
+          </div>
+          <div class="form-group">
+            <label class="toggle">
+              <input type="checkbox" id="syncUsers" checked>
+              <span class="toggle-slider"></span>
+              <span>Sync Users</span>
+            </label>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="threadPrefix">Thread Name Prefix</label>
+          <input type="text" id="threadPrefix" class="input" placeholder="e.g., 🎮 " value="🎮 ">
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="cancelChannelModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="saveChannelBtn">Save Mapping</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="modal-overlay hidden" id="userModal">
+      <div class="modal">
+        <header class="modal-header">
+          <h3 id="userModalTitle">Link User</h3>
+          <button class="modal-close" id="closeUserModal" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </header>
+        <form class="modal-form" id="userForm">
+          <div class="form-group">
+            <label for="tsUserSelect">TeamSpeak User</label>
+            <select id="tsUserSelect" class="select" required>
+              <option value="">Select TeamSpeak User</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="dcUserSelect">Discord User</label>
+            <select id="dcUserSelect" class="select" required>
+              <option value="">Select Discord User</option>
+            </select>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-ghost" id="cancelUserModal">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="saveUserBtn">Link User</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="modal-overlay hidden" id="roleModal">
+      <div class="modal">
+        <header class="modal-header">
+          <h3 id="roleModalTitle">Add Role Mapping</h3>
+          <button class="modal-close" id="closeRoleModal" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </header>
+        <form class="modal-form" id="roleForm">
+          <div class="form-group">
+            <label for="tsGroupSelect">TeamSpeak Group</label>
+            <select id="tsGroupSelect" class="select" required>
+              <option value="">Select TeamSpeak Group</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="dcRoleSelect">Discord Role</label>
+            <select id="dcRoleSelect" class="select" required>
+              <option value="">Select Discord Role</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="toggle">
+              <input type="checkbox" id="roleSyncEnabled" checked>
+              <span class="toggle-slider"></span>
+              <span>Sync Enabled</span>
+            </label>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-ghost" id="cancelRoleModal">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="saveRoleBtn">Save Mapping</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+  <script type="module" src="/dashboard.js"></script>
+</body>
+</html>

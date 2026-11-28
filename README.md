@@ -47,13 +47,13 @@
 | **3** | Audio Pipeline | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰` **100%** | 7/7 | ✅ **COMPLETE** |
 | **4** | Chat Synchronization | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰` **100%** | 6/6 | ✅ **COMPLETE** |
 | **5** | User & Permission Mgmt | `▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱` **0%** | 0/7 | ⏳ Planned |
-| **6** | Web Dashboard | `▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱` **0%** | 0/6 | ⏳ Planned |
+| **6** | Web Dashboard | `▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱▱` **75%** | 5/6 | 🔄 **In Progress** |
 | **7** | Advanced Features | `▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱` **0%** | 0/4 | ⏳ Planned |
 | **8** | Polish & Release | `▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱` **0%** | 0/6 | ⏳ Planned |
 
 <div align="center">
 
-**Overall:** `▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱` **64%** (35/55 tasks)
+**Overall:** `▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱` **70%** (38/55 tasks)
 
 </div>
 
@@ -145,16 +145,16 @@
 
 ---
 
-### Phase 6: Web Dashboard  ⏳ **Planned**
+### Phase 6: Web Dashboard  🔄 **In Progress** (75%)
 
 | Task | Status |
 |------|--------|
-| Authentication - Discord OAuth2 + TS admin token | ⏳ Pending |
-| Real-time Metrics - Connected users, audio quality, latency | ⏳ Pending |
-| Configuration UI - Visual bridge configuration | ⏳ Pending |
-| Audit Logs - Searchable action history | ⏳ Pending |
-| User Management - Link/unlink accounts, view stats | ⏳ Pending |
-| Channel Mapping - Drag-drop TS↔Discord channel mapping | ⏳ Pending |
+| Authentication - Discord OAuth2 + TS admin token | ✅ **Done** |
+| Real-time Metrics - Connected users, audio quality, latency | ✅ **Done** |
+| Configuration UI - Visual bridge configuration | ✅ **Done** |
+| Audit Logs - Searchable action history | ✅ **Done** |
+| User Management - Link/unlink accounts, view stats | ✅ **Done** |
+| Channel Mapping - Drag-drop TS↔Discord channel mapping | 🔄 **In Progress** |
 
 ---
 

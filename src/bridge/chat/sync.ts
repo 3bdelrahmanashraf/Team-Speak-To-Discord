@@ -4,9 +4,9 @@
  */
 
 import { EventEmitter } from 'node:events';
-import { createLogger } from '../../shared/utils/logger.js';
-import { BridgeError } from '../../shared/utils/errors.js';
-import type { ChatConfig, ChannelMapping, TSClient, DiscordMessage } from '../../shared/types.js';
+import { createLogger } from '@shared/utils/logger.js';
+import { BridgeError } from '@shared/utils/errors.js';
+import type { ChatConfig, ChannelMapping, TSClient, DiscordMessage } from '@shared/types.js';
 
 const logger = createLogger('bridge:chat');
 
@@ -15,9 +15,9 @@ export interface ChatSyncEvents {
   'dc:message': [DiscordMessage];
   'message:synced': [string, string];
   'message:error': [Error, string];
-  'mention:ts_poke': [string, string]; // discordUserId, tsUniqueId
-  'command:execute': [string, string, string[]]; // platform, command, args
-  'reaction:sync': [string, string, string]; // source, messageId, emoji
+  'mention:ts_poke': [string, string];
+  'command:execute': [string, string, string[]];
+  'reaction:sync': [string, string, string];
 }
 
 export interface MessageMapping {
@@ -42,7 +42,6 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
   private messageCache: Map<string, MessageMapping> = new Map();
   private mentionMappings: Map<string, MentionMapping> = new Map();
   private messageIdCounter: number = 0;
-  private pendingCommands: Map<string, { resolve: (result: any) => void; reject: (error: Error) => void }> = new Map();
 
   constructor(config: ChatConfig) {
     super();
@@ -68,10 +67,6 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
     return { ...this.config };
   }
 
-  // ========================================================================
-  // TeamSpeak -> Discord
-  // ========================================================================
-
   async handleTSMessage(
     clid: string,
     message: string,
@@ -83,30 +78,19 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
     try {
       const trimmed = message.trim();
       if (!trimmed) return;
-
       const mapping = this.findDiscordMappingForTS(client.cid);
       if (!mapping) {
         logger.debug('No Discord mapping for TS channel', { tsChannelId: client.cid });
         return;
       }
-
-      // Check for commands in TS message
       if (trimmed.startsWith('!') || trimmed.startsWith('/')) {
         await this.handleTSCommand(clid, trimmed, client, mapping);
         return;
       }
-
       const formattedMessage = this.formatTSMessageForDiscord(client.clientNickname, trimmed);
       const messageId = await this.sendToDiscord(mapping.discordChannelId, formattedMessage);
-
       const cacheKey = `ts:${client.clid}:${Date.now()}`;
-      this.messageCache.set(cacheKey, {
-        tsMessageId: `${client.clid}-${Date.now()}`,
-        dcMessageId: messageId,
-        timestamp: Date.now(),
-        authorTsId: client.clientUniqueIdentifier,
-      });
-
+      this.messageCache.set(cacheKey, { tsMessageId: `${client.clid}-${Date.now()}`, dcMessageId: messageId, timestamp: Date.now(), authorTsId: client.clientUniqueIdentifier });
       logger.debug('Synced TS -> DC message', { clid: client.clid, dcChannelId: mapping.discordChannelId });
       this.emit('ts:message', client.clid, message, client, targetMode, target);
     } catch (error) {
@@ -124,13 +108,8 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
     const parts = message.slice(1).split(' ');
     const command = parts[0].toLowerCase();
     const args = parts.slice(1);
-
     logger.debug('TS command received', { clid, command, args });
-
-    // Emit command for bridge to handle
     this.emit('command:execute', 'teamspeak', command, args);
-
-    // Send response to Discord
     const response = await this.executeCommand(command, args, client);
     if (response) {
       await this.sendToDiscord(mapping.discordChannelId, `🤖 **${client.clientNickname}** executed \`${command}\`:\n${response}`);
@@ -158,68 +137,36 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
     let formatted = message;
     formatted = this.convertBBCodeToMarkdown(formatted);
     formatted = this.convertTSMentionsToDiscord(formatted);
-
     if (this.config.maxMessageLength && formatted.length > this.config.maxMessageLength) {
       formatted = formatted.substring(0, this.config.maxMessageLength - 3) + '...';
     }
-
     if (this.config.showUserBadges) {
       formatted = `**${this.escapeMarkdown(nickname)}**: ${formatted}`;
     } else {
       formatted = `${this.escapeMarkdown(nickname)}: ${formatted}`;
     }
-
     if (this.config.showTimestamps) {
       const timestamp = new Date().toLocaleTimeString();
       formatted = `[\`${timestamp}\`] ${formatted}`;
     }
-
     return formatted;
   }
 
   private convertBBCodeToMarkdown(text: string): string {
     return text
-      // Basic formatting
       .replace(/\[b\](.*?)\[\/b\]/gi, '**$1**')
       .replace(/\[i\](.*?)\[\/i\]/gi, '*$1*')
       .replace(/\[u\](.*?)\[\/u\]/gi, '__$1__')
       .replace(/\[s\](.*?)\[\/s\]/gi, '~~$1~~')
-      // Colors - strip or convert to markdown
       .replace(/\[color=(.*?)\](.*?)\[\/color\]/gi, '$2')
-      // Links
       .replace(/\[url=(.*?)\](.*?)\[\/url\]/gi, '[$2]($1)')
       .replace(/\[url\](.*?)\[\/url\]/gi, '$1')
-      // Images
-      .replace(/\[img\](.*?)\[\/img\]/gi, '![]($1)')
-      // Code blocks
+      .replace(/\[img\](.*?)\[\/img\]/gi, '$1')
       .replace(/\[code\](.*?)\[\/code\]/gi, '```\n$1\n```')
-      .replace(/\[code=(.*?)\](.*?)\[\/code\]/gi, '```$1\n$2\n```')
-      // Quotes
-      .replace(/\[quote\](.*?)\[\/quote\]/gi, '> $1')
-      .replace(/\[quote=(.*?)\](.*?)\[\/quote\]/gi, '> **$1**:\n> $2')
-      // Lists
-      .replace(/\[list\](.*?)\[\/list\]/gi, '$1')
-      .replace(/\[\*\]/gi, '\n• ')
-      .replace(/\[list=1\](.*?)\[\/list\]/gi, '$1')
-      .replace(/\[\#\]/gi, '\n1. ')
-      // Spoilers
-      .replace(/\[spoiler\](.*?)\[\/spoiler\]/gi, '||$1||')
-      .replace(/\[spoiler=(.*?)\](.*?)\[\/spoiler\]/gi, '||**$1**: $2||')
-      // Tables (basic)
-      .replace(/\[table\](.*?)\[\/table\]/gi, '$1')
-      .replace(/\[tr\](.*?)\[\/tr\]/gi, '\n|$1|')
-      .replace(/\[td\](.*?)\[\/td\]/gi, '$1|')
-      // Size
-      .replace(/\[size=(.*?)\](.*?)\[\/size\]/gi, '$2')
-      // Alignment
-      .replace(/\[center\](.*?)\[\/center\]/gi, '$1')
-      .replace(/\[left\](.*?)\[\/left\]/gi, '$1')
-      .replace(/\[right\](.*?)\[\/right\]/gi, '$1');
+      .replace(/\[quote\](.*?)\[\/quote\]/gi, '> $1');
   }
 
   private convertTSMentionsToDiscord(text: string): string {
-    // Convert @username to @username (Discord handles mentions via ID)
-    // This is a placeholder - actual mention resolution happens via mentionMappings
     return text;
   }
 
@@ -246,10 +193,6 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
     return null;
   }
 
-  // ========================================================================
-  // Discord -> TeamSpeak
-  // ========================================================================
-
   async handleDiscordMessage(message: {
     id: string;
     content: string;
@@ -268,35 +211,22 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
     try {
       const trimmed = message.content.trim();
       if (!trimmed) return;
-
-      // Handle Discord commands
       if (trimmed.startsWith('!') || trimmed.startsWith('/')) {
         await this.handleDiscordCommand(message);
         return;
       }
-
-      // Handle mentions - convert @user to TS poke
       if (message.mentions?.users?.length > 0) {
         await this.handleMentions(message);
       }
-
       const mapping = this.findTSMappingForDC(message.channelId);
       if (!mapping) {
         logger.debug('No TS mapping for Discord channel', { dcChannelId: message.channelId });
         return;
       }
-
       const formattedMessage = this.formatDiscordMessageForTS(message);
       await this.sendToTeamSpeak(mapping.tsChannelId, formattedMessage);
-
       const cacheKey = `dc:${message.id}`;
-      this.messageCache.set(cacheKey, {
-        dcMessageId: message.id,
-        tsMessageId: `dc-${message.id}`,
-        timestamp: Date.now(),
-        authorDcId: message.authorId,
-      });
-
+      this.messageCache.set(cacheKey, { dcMessageId: message.id, tsMessageId: `dc-${message.id}`, timestamp: Date.now(), authorDcId: message.authorId });
       logger.debug('Synced DC -> TS message', { dcChannelId: message.channelId, tsChannelId: mapping.tsChannelId });
       this.emit('dc:message', message);
     } catch (error) {
@@ -309,10 +239,7 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
     const parts = message.content.slice(1).split(' ');
     const command = parts[0].toLowerCase();
     const args = parts.slice(1);
-
     logger.debug('Discord command received', { authorId: message.authorId, command, args });
-
-    // Handle mention commands
     if (command === 'poke' && message.mentions?.users?.[0]) {
       const targetUserId = message.mentions.users[0];
       const mapping = this.mentionMappings.get(targetUserId);
@@ -324,9 +251,7 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
       }
       return;
     }
-
     this.emit('command:execute', 'discord', command, args);
-
     const response = await this.executeCommand(command, args, { id: message.authorId, name: message.authorName });
     if (response) {
       await this.sendToDiscord(message.channelId, response);
@@ -345,11 +270,7 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
 
   private formatDiscordMessageForTS(message: { content: string; authorName: string; embeds?: any[]; attachments?: any[] }): string {
     let formatted = message.content;
-
-    // Convert markdown to BBCode
     formatted = this.convertMarkdownToBBCode(formatted);
-
-    // Handle embeds
     if (message.embeds && message.embeds.length > 0) {
       for (const embed of message.embeds) {
         if (embed.title) formatted += `\n[b]${embed.title}[/b]`;
@@ -362,57 +283,45 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
         }
         if (embed.footer?.text) formatted += `\n[i]${embed.footer.text}[/i]`;
       }
-
-    // Handle attachments
-    if (this.config.embedImages && message.attachments && message.attachments.length > 0) {
-      for (const attachment of message.attachments) {
-        if (attachment.contentType?.startsWith('image/')) {
-          formatted += `\n[img]${attachment.url}[/img]`;
-        } else {
-          formatted += `\n[url=${attachment.url}][File: ${attachment.name}][/url]`;
+      if (this.config.embedImages && message.attachments && message.attachments.length > 0) {
+        for (const attachment of message.attachments) {
+          if (attachment.contentType?.startsWith('image/')) {
+            formatted += `\n[img]${attachment.url}[/img]`;
+          } else {
+            formatted += `\n[url=${attachment.url}][File: ${attachment.name}][/url]`;
+          }
         }
       }
-
-    // Add author
-    if (this.config.showUserBadges) {
-      formatted = `[b]${this.escapeTSNickname(message.authorName)}[/b]: ${formatted}`;
-    } else {
-      formatted = `${this.escapeTSNickname(message.authorName)}: ${formatted}`;
-    }
-
-    if (this.config.showTimestamps) {
-      const timestamp = new Date().toLocaleTimeString();
-      formatted = `[${timestamp}] ${formatted}`;
-    }
-
-    return formatted;
+      if (this.config.showUserBadges) {
+        formatted = `[b]${this.escapeTSNickname(message.authorName)}[/b]: ${formatted}`;
+      } else {
+        formatted = `${this.escapeTSNickname(message.authorName)}: ${formatted}`;
+      }
+      if (this.config.showTimestamps) {
+        const timestamp = new Date().toLocaleTimeString();
+        formatted = `[${timestamp}] ${formatted}`;
+      }
+      return formatted;
   }
 
   private convertMarkdownToBBCode(text: string): string {
-    return text
-      // Basic formatting
-      .replace(/\*\*(.*?)\*\*/g, '[b]$1[/b]')
-      .replace(/\*(.*?)\*/g, '[i]$1[/i]')
-      .replace(/__(.*?)__/g, '[u]$1[/u]')
-      .replace(/~~(.*?)~~/g, '[s]$1[/s]')
-      // Code
-      .replace(/`([^`]+)`/g, '[code]$1[/code]')
-      .replace(/```([\s\S]*?)```/g, '[code]$1[/code]')
-      // Links
-      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '[url=$2]$1[/url]')
-      // Images
-      .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '[img]$2[/img]')
-      // Quotes
-      .replace(/^>\s*(.+)$/gm, '[quote]$1[/quote]')
-      // Lists
-      .replace(/^•\s+(.+)$/gm, '[*]$1')
-      .replace(/^\d+\.\s+(.+)$/gm, '[#]$1')
-      // Spoilers
-      .replace(/\|\|([^|]+)\|\|/g, '[spoiler]$1[/spoiler]')
-      // Headers
-      .replace(/^###\s+(.+)$/gm, '[size=14][b]$1[/b][/size]')
-      .replace(/^##\s+(.+)$/gm, '[size=16][b]$1[/b][/size]')
-      .replace(/^#\s+(.+)$/gm, '[size=18][b]$1[/b][/size]');
+    let result = text;
+    result = result.replace(/\*\*(.*?)\*\*/g, '[b]$1[/b]');
+    result = result.replace(/\*(.*?)\*/g, '[i]$1[/i]');
+    result = result.replace(/__(.*?)__/g, '[u]$1[/u]');
+    result = result.replace(/~~(.*?)~~/g, '[s]$1[/s]');
+    result = result.replace(/`([^`]+)`/g, '[code]$1[/code]');
+    result = result.replace(/```([\s\S]*?)```/g, '[code]$1[/code]');
+    result = result.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '[url=$2]$1[/url]');
+    result = result.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '[img]$2[/img]');
+    result = result.replace(/^>\s*(.+)$/gm, '[quote]$1[/quote]');
+    result = result.replace(/^•\s+(.+)$/gm, '[*]$1');
+    result = result.replace(/^\d+\.\s+(.+)$/gm, '[#]$1');
+    result = result.replace(/\|\|([^|]+)\|\|/g, '[spoiler]$1[/spoiler]');
+    result = result.replace(/^###\s+(.+)$/gm, '[size=14][b]$1[/b][/size]');
+    result = result.replace(/^##\s+(.+)$/gm, '[size=16][b]$1[/b][/size]');
+    result = result.replace(/^#\s+(.+)$/gm, '[size=18][b]$1[/b][/size]');
+    return result;
   }
 
   private escapeTSNickname(nickname: string): string {
@@ -431,10 +340,6 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
     }
     return null;
   }
-
-  // ========================================================================
-  // Message Editing & Deletion
-  // ========================================================================
 
   async handleDiscordMessageEdit(message: { id: string; content: string; channelId: string }): Promise<void> {
     const cacheKey = `dc:${message.id}`;
@@ -472,10 +377,6 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
     }
   }
 
-  // ========================================================================
-  // Reactions
-  // ========================================================================
-
   async handleDiscordReactionAdd(reaction: { messageId: string; emoji: { name?: string; id?: string } }, userId: string): Promise<void> {
     const cacheKey = `dc:${reaction.messageId}`;
     const cached = this.messageCache.get(cacheKey);
@@ -486,28 +387,17 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
   }
 
   async handleDiscordReactionRemove(reaction: { messageId: string; emoji: { name?: string; id?: string } }, userId: string): Promise<void> {
-    // Could emit reaction removal for TS
   }
-
-  // ========================================================================
-  // Threads
-  // ========================================================================
 
   async handleDiscordThreadCreate(thread: { id: string; name: string; parentId: string }): Promise<void> {
     const mapping = this.findTSMappingForDC(thread.parentId);
     if (mapping) {
       logger.debug('Discord thread created for mapped channel', { threadId: thread.id, tsChannelId: mapping.tsChannelId });
-      // Could auto-create TS channel or notify
     }
   }
 
   async handleDiscordThreadDelete(thread: { id: string; parentId: string }): Promise<void> {
-    // Handle thread deletion
   }
-
-  // ========================================================================
-  // Sending
-  // ========================================================================
 
   async sendToDiscord(discordChannelId: string, content: string, options?: { embeds?: any[]; files?: any[] }): Promise<string> {
     const messageId = `dc-${++this.messageIdCounter}`;
@@ -527,10 +417,6 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
     this.emit('send:discord:dm', { userId, message });
   }
 
-  // ========================================================================
-  // Utility
-  // ========================================================================
-
   getCacheStats(): { size: number; entries: string[] } {
     return {
       size: this.messageCache.size,
@@ -543,7 +429,6 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
   }
 
   getTSUserCount(): number {
-    // Would be provided by bridge
     return 0;
   }
 
@@ -551,9 +436,7 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
     return 0;
   }
 
-  // Command bridge
   registerCommandHandler(command: string, handler: (args: string[], context: any) => Promise<string>): void {
-    // Custom command handlers
   }
 }
 

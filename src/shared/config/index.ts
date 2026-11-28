@@ -165,14 +165,14 @@ class ConfigManager {
    * Check if running in production
    */
   isProduction(): boolean {
-    return this.getEnvironment() === 'production';
+    return this.getEnvironment().nodeEnv === 'production';
   }
 
   /**
    * Check if running in development
    */
   isDevelopment(): boolean {
-    return this.getEnvironment() === 'development';
+    return this.getEnvironment().nodeEnv === 'development';
   }
 
   /**
@@ -221,7 +221,18 @@ class ConfigManager {
     const redisPrefix = 'REDIS_';
     const webPrefix = 'WEB_DASHBOARD_';
 
-    const config: Record<string, unknown> = {
+    const config: {
+      discord: object;
+      teamspeak: object;
+      audio: object;
+      chat: object;
+      user: object;
+      bridge: object;
+      database: object;
+      redis: object;
+      webDashboard: object;
+      environment: string;
+    } = {
       discord: {},
       teamspeak: {},
       audio: {},
@@ -231,9 +242,11 @@ class ConfigManager {
       database: {},
       redis: {},
       webDashboard: {},
+      environment: 'development',
     };
 
     for (const [key, value] of Object.entries(process.env)) {
+      if (value === undefined) continue;
       if (key.startsWith(envPrefix)) {
         const subKey = key.slice(envPrefix.length).toLowerCase();
         this.setNested(config.discord, subKey, this.parseValue(value));
@@ -285,9 +298,9 @@ class ConfigManager {
   /**
    * Set nested property using dot notation
    */
-  private setNested(obj: Record<string, unknown>, path: string, value: unknown): void {
+  private setNested(obj: object, path: string, value: unknown): void {
     const keys = path.split('_');
-    let current = obj;
+    let current: Record<string, unknown> = obj as Record<string, unknown>;
 
     for (let i = 0; i < keys.length - 1; i++) {
       const key = keys[i];

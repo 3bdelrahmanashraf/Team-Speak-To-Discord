@@ -6,14 +6,22 @@
 import { EventEmitter } from 'node:events';
 import { getConfig } from '../shared/config/index.js';
 import { createLogger } from '../shared/utils/logger.js';
-import { BridgeState, BridgeEvents, TSClient, TSChannel, DiscordVoiceState, UserLink, ChannelMapping, DiscordMessage, AudioConfig } from '../shared/types/index.js';
+import { BridgeState, BridgeEvents, TSClient, TSChannel, DiscordVoiceState, UserLink, ChannelMapping, DiscordMessage, AudioConfig, RoleMapping } from '../shared/types/index.js';
 import { BridgeError, ConnectionError, TeamSpeakError, DiscordError } from '../shared/utils/errors.js';
 import { ChatSync } from './chat/index.js';
 import { createTS3Client, TS3QueryClient } from '../teamspeak/ts3/client.js';
 import { createDiscordClient, DiscordClient } from '../discord/client.js';
 import { AudioPipeline, createAudioPipeline, AudioPipelineConfig } from './audio/index.js';
+import { UserManager, createUserManager } from './user/index.js';
 
 const logger = createLogger('bridge:core');
+
+export interface CommandContext {
+  platform: 'teamspeak' | 'discord';
+  userId: string;
+  username: string;
+  channelId?: string;
+}
 
 export class BridgeCore extends EventEmitter {
   private state: BridgeState = 'disconnected';
@@ -28,6 +36,7 @@ export class BridgeCore extends EventEmitter {
   private discordClient: DiscordClient | null = null;
   private audioPipeline: AudioPipeline | null = null;
   private chatSync: ChatSync | null = null;
+  private userManager: UserManager | null = null;
   private userManager: unknown = null;
 
   // State tracking
@@ -182,6 +191,13 @@ export class BridgeCore extends EventEmitter {
     }
 
     this.emitRichPresenceUpdate();
+
+    // Stop user manager
+    if (this.userManager) {
+      // User manager cleanup would go here if needed
+      this.userManager = null;
+      logger.info('User manager stopped');
+    }
 
     // Stop components
     await this.shutdownComponents();
@@ -371,6 +387,51 @@ export class BridgeCore extends EventEmitter {
         channelMappings: this.channelMappings.size,
         mentionMappings: mentionMappings.size,
       });
+    }
+  }
+
+  private async initializeUserManager(): Promise<void> {
+    logger.info('Initializing user manager...');
+    try {
+      this.userManager = createUserManager(this.config);
+
+      // Initialize with TS and Discord clients
+      await this.userManager.initialize(this.teamspeakClient, this.discordClient);
+
+      // Forward user manager events to bridge
+      if (this.userManager) {
+        this.userManager.on('user:linked', (link) => this.emit('user:linked', link));
+        this.userManager.on('user:unlinked', (linkId) => this.emit('user:unlinked', linkId));
+        this.userManager.on('role:mapped', (mapping) => this.emit('role:mapped', mapping));
+        this.userManager.on('role:unmapped', (mappingId) => this.emit('role:unmapped', mappingId));
+        this.userManager.on('permission:synced', (channelId) => this.emit('permission:synced', channelId));
+        this.userManager.on('nickname:synced', (platform, name) => this.emit('nickname:synced', platform, name));
+        this.userManager.on('avatar:synced', (platform, url) => this.emit('avatar:synced', platform, url));
+        this.userManager.on('presence:synced', (platform, status) => this.emit('presence:synced', platform, status));
+        this.userManager.on('moderation:ban', (platform, userId, reason) => this.emit('moderation:ban', platform, userId, reason));
+        this.userManager.on('moderation:kick', (platform, userId, reason) => this.emit('moderation:kick', platform, userId, reason));
+        this.userManager.on('moderation:unban', (platform, userId) => this.emit('moderation:unban', platform, userId));
+
+        // Forward user manager events to chat sync for mention mapping updates
+        this.userManager.on('user:linked', (link) => {
+          const mentionMappings = new Map<string, { discordUserId: string; tsUniqueId: string; tsNickname: string }>();
+          for (const l of this.userLinks.values()) {
+            if (l.active && l.discordId && l.tsUniqueId) {
+              mentionMappings.set(l.discordId, {
+                discordUserId: l.discordId,
+                tsUniqueId: l.tsUniqueId,
+                tsNickname: l.tsNickname,
+              });
+            }
+          }
+          this.chatSync?.setMentionMappings(mentionMappings);
+        });
+
+        logger.info('User manager initialized successfully');
+      }
+    } catch (error) {
+      logger.error('Failed to initialize user manager', { error: String(error) });
+      // Don't throw - user manager is optional for basic functionality
     }
   }
 
@@ -932,13 +993,6 @@ export class BridgeCore extends EventEmitter {
    */
   private commandRegistry: Map<string, { handler: (args: string[], context: CommandContext) => Promise<string>; description: string; platforms: ('ts' | 'dc')[] }> = new Map();
 
-  interface CommandContext {
-    platform: 'teamspeak' | 'discord';
-    userId: string;
-    username: string;
-    channelId?: string;
-  }
-
   /**
    * Register a bridge command
    */
@@ -1162,6 +1216,141 @@ export class BridgeCore extends EventEmitter {
   async moveDiscordUser(userId: string, channelId: string): Promise<void> {
     // TODO: Implement via Discord client
     logger.debug('Moving Discord user', { userId, channelId });
+  }
+  // ========================================================================
+  // User Management Public API
+  // ========================================================================
+
+  /**
+   * Get user manager instance
+   */
+  getUserManager(): UserManager | null {
+    return this.userManager;
+  }
+
+  /**
+   * Get all user links
+   */
+  getUserLinks(): UserLink[] {
+    return this.userManager?.getUserLinks() ?? Array.from(this.userLinks.values());
+  }
+
+  /**
+   * Get user link by ID
+   */
+  getUserLink(linkId: string): UserLink | undefined {
+    return this.userManager?.getUserLink(linkId) ?? this.userLinks.get(linkId);
+  }
+
+  /**
+   * Get user link by TeamSpeak unique ID
+   */
+  getUserLinkByTS(tsUniqueId: string): UserLink | undefined {
+    return this.userManager?.getUserLinkByTS(tsUniqueId) ?? this.findUserLinkByTS(tsUniqueId);
+  }
+
+  /**
+   * Get user link by Discord ID
+   */
+  getUserLinkByDiscord(discordId: string): UserLink | undefined {
+    return this.userManager?.getUserLinkByDiscord(discordId) ?? this.findUserLinkByDiscord(discordId);
+  }
+
+  /**
+   * Create a new user link
+   */
+  async createUserLink(link: Omit<UserLink, 'id' | 'linkedAt' | 'lastSyncedAt' | 'active'>): Promise<UserLink> {
+    if (!this.userManager) {
+      throw new Error('User manager not initialized');
+    }
+    return this.userManager.createUserLink(link);
+  }
+
+  /**
+   * Delete a user link
+   */
+  async deleteUserLink(linkId: string): Promise<boolean> {
+    if (!this.userManager) {
+      return false;
+    }
+    return this.userManager.deleteUserLink(linkId);
+  }
+
+  /**
+   * Get all role mappings
+   */
+  getRoleMappings(): RoleMapping[] {
+    return this.userManager?.getRoleMappings() ?? [];
+  }
+
+  /**
+   * Create a role mapping
+   */
+  async createRoleMapping(mapping: Omit<RoleMapping, 'id' | 'createdAt' | 'updatedAt'>): Promise<RoleMapping> {
+    if (!this.userManager) {
+      throw new Error('User manager not initialized');
+    }
+    return this.userManager.createRoleMapping(mapping);
+  }
+
+  /**
+   * Delete a role mapping
+   */
+  async deleteRoleMapping(mappingId: string): Promise<boolean> {
+    if (!this.userManager) {
+      return false;
+    }
+    return this.userManager.deleteRoleMapping(mappingId);
+  }
+
+  /**
+   * Sync channel permissions
+   */
+  async syncChannelPermissions(channelMapping: ChannelMapping): Promise<void> {
+    if (!this.userManager) {
+      throw new Error('User manager not initialized');
+    }
+    return this.userManager.syncChannelPermissions(channelMapping);
+  }
+
+  /**
+   * Sync all channel permissions
+   */
+  async syncAllChannelPermissions(channelMappings: ChannelMapping[]): Promise<void> {
+    if (!this.userManager) {
+      throw new Error('User manager not initialized');
+    }
+    return this.userManager.syncAllChannelPermissions(channelMappings);
+  }
+
+  /**
+   * Ban a user on both platforms
+   */
+  async banUser(link: UserLink, reason: string, moderatorId: string): Promise<void> {
+    if (!this.userManager) {
+      throw new Error('User manager not initialized');
+    }
+    return this.userManager.banUser(link, reason, moderatorId);
+  }
+
+  /**
+   * Kick a user on both platforms
+   */
+  async kickUser(link: UserLink, reason: string, moderatorId: string): Promise<void> {
+    if (!this.userManager) {
+      throw new Error('User manager not initialized');
+    }
+    return this.userManager.kickUser(link, reason, moderatorId);
+  }
+
+  /**
+   * Unban a user on both platforms
+   */
+  async unbanUser(link: UserLink, moderatorId: string): Promise<void> {
+    if (!this.userManager) {
+      throw new Error('User manager not initialized');
+    }
+    return this.userManager.unbanUser(link, moderatorId);
   }
 }
 
