@@ -72,7 +72,7 @@ export const RedisConfigSchema = z.object({
 // Web Dashboard Configuration
 export const WebDashboardConfigSchema = z.object({
   enabled: z.boolean().default(true),
-  port: z.number().int().positive().default(3000),
+  port: z.number().int().positive().default(5456),
   host: z.string().default('0.0.0.0'),
 });
 

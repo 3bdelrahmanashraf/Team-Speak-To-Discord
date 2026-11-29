@@ -9,8 +9,8 @@
     "dev": "tsx watch src/bot/index.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/bot/index.js",
-    "lint": "biome check --write src/ && eslint src/ --ext .ts",
-    "format": "biome format --write src/",
+    "lint": "@biomejs/biome check --write src/ && eslint src/ --ext .ts",
+    "format": "@biomejs/biome format --write src/",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
@@ -75,7 +75,7 @@
     "tsx": "^4.11.0",
     "vitest": "^1.6.0",
     "@vitest/coverage-v8": "^1.6.0",
-    "biome": "^1.9.4",
+    "@biomejs/biome": "^1.9.4",
     "eslint": "^8.57.0",
     "@typescript-eslint/eslint-plugin": "^7.0.0",
     "@typescript-eslint/parser": "^7.0.0",
@@ -89,7 +89,7 @@
   },
   "lint-staged": {
     "*.ts": [
-      "biome check --write",
+      "@biomejs/biome check --write",
       "eslint --fix"
     ]
   }
