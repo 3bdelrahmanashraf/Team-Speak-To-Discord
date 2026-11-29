@@ -54,7 +54,7 @@
     "@discordjs/voice": "^0.17.0",
     "@prisma/client": "^5.14.0",
     "discord.js": "^14.15.0",
-    "node-teamspeak": "^2.0.0",
+    "node-teamspeak": "^1.0.10",
     "pino": "^9.0.0",
     "pino-pretty": "^11.0.0",
     "zod": "^3.23.0",
