@@ -3,10 +3,10 @@
  * Discord.js v14 bot with gateway intents, slash commands, and voice support
  */
 
-import { Client, GatewayIntentBits, Partials, Collection, Events, REST, Routes, ActivityType, VoiceChannel, VoiceState, Guild, GuildMember, Message, TextChannel, ThreadChannel, Interaction, CommandInteraction, AutocompleteInteraction, MessageReaction, User, PartialMessageReaction } from 'discord.js';
+import { Client, GatewayIntentBits, Partials, Collection, Events, REST, Routes, ActivityType, VoiceChannel, VoiceState, Guild, GuildMember, Message, TextChannel, ThreadChannel, Interaction, CommandInteraction, AutocompleteInteraction, MessageReaction, User, PartialMessageReaction, PartialUser, APIEmbed, MessagePayload, MessageCreateOptions, InteractionReplyOptions, InteractionEditReplyOptions } from 'discord.js';
 import { EventEmitter } from 'node:events';
-import { createLogger } from '../../shared/utils/logger.js';
-import { BridgeError, ConnectionError, DiscordError } from '../../shared/utils/errors.js';
+import { createLogger } from '@shared/utils/logger.js';
+import { BridgeError, ConnectionError, DiscordError } from '@shared/utils/errors.js';
 import type {
   DiscordConfig,
   DiscordIntents,
@@ -47,7 +47,7 @@ interface PendingVoiceConnection {
 }
 
 export class DiscordClient extends EventEmitter {
-  private client: Client<true>;
+  private client: Client<boolean>;
   private config: DiscordConfig;
   private state: 'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'error' = 'disconnected';
   private commands: CommandHandlerMap = {};
@@ -116,7 +116,7 @@ export class DiscordClient extends EventEmitter {
   // Public API
   // ========================================================================
 
-  getClient(): Client<true> {
+  getClient(): Client<boolean> {
     return this.client;
   }
 
@@ -252,7 +252,7 @@ export class DiscordClient extends EventEmitter {
       } else {
         await this.rest.put(
           Routes.applicationCommands(this.config.clientId));
-        logger.info({ error }, 'Global commands deployed');
+        logger.info({ body: this.commandData }, 'Global commands deployed');
       }
     } catch (error) {
       logger.error({}, 'Failed to deploy commands');
@@ -301,15 +301,11 @@ export class DiscordClient extends EventEmitter {
     return this.voiceHandler.getConnection(guildId);
   }
 
-  getVoiceHandler(): DiscordVoiceHandler {
-    return this.voiceHandler;
-  }
-
   // ========================================================================
   // Message & Interaction Helpers
   // ========================================================================
 
-  async sendMessage(channelId: string, content: string, options?: { embeds?: unknown[]; components?: unknown[] }): Promise<Message> {
+  async sendMessage(channelId: string, content: string, options?: { embeds?: APIEmbed[]; components?: any[] }): Promise<Message> {
     const channel = this.client.channels.cache.get(channelId);
     if (!channel || !channel.isTextBased()) {
       throw new BridgeError(`Text channel not found: ${channelId}`, 'CHANNEL_NOT_FOUND', 404);
@@ -317,11 +313,11 @@ export class DiscordClient extends EventEmitter {
     return (channel as TextChannel).send({ content, ...options });
   }
 
-  async sendEmbed(channelId: string, embed: unknown): Promise<Message> {
+  async sendEmbed(channelId: string, embed: APIEmbed): Promise<Message> {
     return this.sendMessage(channelId, '', { embeds: [embed] });
   }
 
-  async replyToInteraction(interaction: CommandInteraction, content: string, options?: { embeds?: unknown[]; ephemeral?: boolean }): Promise<void> {
+  async replyToInteraction(interaction: CommandInteraction, content: string, options?: { embeds?: APIEmbed[]; ephemeral?: boolean }): Promise<void> {
     if (interaction.replied || interaction.deferred) {
       await interaction.editReply({ content, ...options });
     } else {
@@ -329,7 +325,7 @@ export class DiscordClient extends EventEmitter {
     }
   }
 
-  async sendThreadMessage(threadId: string, content: string, options?: { embeds?: unknown[] }): Promise<Message> {
+  async sendThreadMessage(threadId: string, content: string, options?: { embeds?: APIEmbed[] }): Promise<Message> {
     const thread = this.client.channels.cache.get(threadId);
     if (!thread || !thread.isThread()) {
       throw new BridgeError(`Thread not found: ${threadId}`, 'THREAD_NOT_FOUND', 404);
@@ -342,6 +338,10 @@ export class DiscordClient extends EventEmitter {
   // ========================================================================
 
   async setPresence(activity: { name: string; type: ActivityType; url?: string; state?: string; details?: string }): Promise<void> {
+    if (!this.client.user) {
+      logger.warn({}, 'Cannot set presence: client user not available');
+      return;
+    }
     await this.client.user.setPresence({
       activities: [{ ...activity }],
       status: 'online',
@@ -350,6 +350,10 @@ export class DiscordClient extends EventEmitter {
   }
 
   async clearPresence(): Promise<void> {
+    if (!this.client.user) {
+      logger.warn({}, 'Cannot clear presence: client user not available');
+      return;
+    }
     await this.client.user.setPresence({ activities: [], status: 'online' });
     this.richPresenceEnabled = false;
   }
@@ -409,6 +413,10 @@ export class DiscordClient extends EventEmitter {
       });
     }
 
+    if (!this.client.user) {
+      logger.warn({}, 'Cannot update rich presence: client user not available');
+      return;
+    }
     try {
       await this.client.user.setPresence({
         activities,
@@ -509,7 +517,7 @@ export class DiscordClient extends EventEmitter {
   /**
    * Handle reaction role addition
    */
-  private async handleReactionRoleAdd(reaction: MessageReaction, user: User): Promise<void> {
+  private async handleReactionRoleAdd(reaction: MessageReaction | PartialMessageReaction, user: User | PartialUser): Promise<void> {
     try {
       // Ignore bots
       if (user.bot) return;
@@ -541,7 +549,7 @@ export class DiscordClient extends EventEmitter {
 
       // Check if user is linked to a TeamSpeak account
       const links = bridge.bridgeCore.getUserLinks();
-      const userLink = links.find(l => l.discordId === user.id);
+      const userLink = links.find((l: any) => l.discordId === user.id);
       if (!userLink) return;
 
       // Emit event for bridge core to handle the TS server group assignment
@@ -568,7 +576,7 @@ export class DiscordClient extends EventEmitter {
   /**
    * Handle reaction role removal
    */
-  private async handleReactionRoleRemove(reaction: MessageReaction, user: User): Promise<void> {
+  private async handleReactionRoleRemove(reaction: MessageReaction | PartialMessageReaction, user: User | PartialUser): Promise<void> {
     try {
       // Ignore bots
       if (user.bot) return;
@@ -600,7 +608,7 @@ export class DiscordClient extends EventEmitter {
 
       // Check if user is linked to a TeamSpeak account
       const links = bridge.bridgeCore.getUserLinks();
-      const userLink = links.find(l => l.discordId === user.id);
+      const userLink = links.find((l: any) => l.discordId === user.id);
       if (!userLink) return;
 
       // Emit event for bridge core to handle the TS server group removal
@@ -650,7 +658,7 @@ export class DiscordClient extends EventEmitter {
   // Private Methods
   // ========================================================================
 
-  private createClient(): Client<true> {
+  private createClient(): Client<boolean> {
     const intents = [
       GatewayIntentBits.Guilds,
       GatewayIntentBits.GuildMembers,
@@ -676,15 +684,6 @@ export class DiscordClient extends EventEmitter {
       allowedMentions: {
         parse: ['users', 'roles'],
         repliedUser: true,
-      },
-      makeCache: {
-        ...Client.defaultMakeCache,
-        GuildEmoji: 500,
-        GuildSticker: 500,
-      },
-      sweepers: {
-        ...Client.defaultSweepers,
-        messages: { interval: 3600, lifetime: 1800 },
       },
     });
 
@@ -723,8 +722,8 @@ export class DiscordClient extends EventEmitter {
       logger.info({}, 'Discord client initialization complete');
     });
 
-    // Disconnect
-    this.client.on(Events.ClientDisconnect, ({ code, reason }) => {
+    // Disconnect - use a wrapper
+    this.client.on('disconnect', ({ code, reason }) => {
       logger.warn({ code, reason }, 'Discord disconnected');
       this.state = 'disconnected';
       this.emit('disconnect', code, reason);
@@ -775,10 +774,15 @@ export class DiscordClient extends EventEmitter {
         logger.error({ command: interaction.commandName, error }, 'Command execution error');
 
         const errorMessage = 'An error occurred while executing this command.';
-        if (interaction.replied || interaction.deferred) {
-          await interaction.editReply({ content: errorMessage }).catch(() => {});
-        } else {
-          await interaction.reply({ content: errorMessage, ephemeral: true }).catch(() => {});
+        // Type guard for ChatInputCommandInteraction
+        const isChatInput = interaction.isChatInputCommand();
+        if (isChatInput) {
+          const cmdInteraction = interaction as any;
+          if (cmdInteraction.replied || cmdInteraction.deferred) {
+            await cmdInteraction.editReply({ content: errorMessage }).catch(() => {});
+          } else {
+            await cmdInteraction.reply({ content: errorMessage, ephemeral: true }).catch(() => {});
+          }
         }
       }
     });

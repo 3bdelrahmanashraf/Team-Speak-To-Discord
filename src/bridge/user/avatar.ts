@@ -6,7 +6,8 @@
 import { EventEmitter } from 'node:events';
 import { createLogger } from '../../shared/utils/logger.js';
 import { BridgeError } from '../../shared/utils/errors.js';
-import type { UserLink, BridgeConfig } from '../../shared/types/index.js';
+import type { UserLink } from '../../shared/types/index.js';
+import type { Config } from '../../config/schema.js';
 
 const logger = createLogger('bridge:user:avatar');
 
@@ -15,9 +16,9 @@ export interface AvatarSyncManagerEvents {
 }
 
 export class AvatarSyncManager extends EventEmitter<AvatarSyncManagerEvents> {
-  private config: BridgeConfig;
+  private config: Config;
 
-  constructor(config: BridgeConfig) {
+  constructor(config: Config) {
     super();
     this.config = config;
     this.setMaxListeners(100);
@@ -106,6 +107,6 @@ export class AvatarSyncManager extends EventEmitter<AvatarSyncManagerEvents> {
   }
 }
 
-export function createAvatarSyncManager(config: BridgeConfig): AvatarSyncManager {
+export function createAvatarSyncManager(config: Config): AvatarSyncManager {
   return new AvatarSyncManager(config);
 }

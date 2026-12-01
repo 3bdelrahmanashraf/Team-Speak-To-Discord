@@ -4,7 +4,7 @@
  */
 
 import type { SlashCommandHandler } from '../types.js';
-import { SlashCommandBuilder, EmbedBuilder, ApplicationCommandOptionType } from 'discord.js';
+import { SlashCommandBuilder, EmbedBuilder, ApplicationCommandOptionType, ChatInputCommandInteraction } from 'discord.js';
 
 const data = new SlashCommandBuilder()
   .setName('link')
@@ -31,7 +31,7 @@ const data = new SlashCommandBuilder()
       .setDescription('View your current link status')
   );
 
-async function execute(interaction): Promise<void> {
+async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
   const subcommand = interaction.options.getSubcommand();
   const bridge = (global as any).bridgeInstance;
   const userId = interaction.user.id;
@@ -53,7 +53,7 @@ async function execute(interaction): Promise<void> {
       }
 
       // Check if already linked
-      const existing = bridge.bridgeCore.getUserLinks().find(l => l.discordId === userId);
+      const existing = bridge.bridgeCore.getUserLinks().find((l: any) => l.discordId === userId);
       if (existing) {
         embed.setDescription(`⚠️ You're already linked to **${existing.tsNickname}** (TS). Use \`/link remove\` first.`);
         embed.setColor(0xFAA61A);
@@ -62,7 +62,7 @@ async function execute(interaction): Promise<void> {
       }
 
       // Check if TS ID is already linked
-      const tsLinked = bridge.bridgeCore.getUserLinks().find(l => l.tsUniqueId === tsUniqueId);
+      const tsLinked = bridge.bridgeCore.getUserLinks().find((l: any) => l.tsUniqueId === tsUniqueId);
       if (tsLinked) {
         embed.setDescription(`❌ This TeamSpeak ID is already linked to <@${tsLinked.discordId}>`);
         embed.setColor(0xED4245);
@@ -93,7 +93,7 @@ async function execute(interaction): Promise<void> {
         return;
       }
 
-      const existing = bridge.bridgeCore.getUserLinks().find(l => l.discordId === userId);
+      const existing = bridge.bridgeCore.getUserLinks().find((l: any) => l.discordId === userId);
       if (!existing) {
         embed.setDescription('ℹ️ You don\'t have any linked accounts.');
         embed.setColor(0x5865F2);
@@ -117,7 +117,7 @@ async function execute(interaction): Promise<void> {
         return;
       }
 
-      const existing = bridge.bridgeCore.getUserLinks().find(l => l.discordId === userId);
+      const existing = bridge.bridgeCore.getUserLinks().find((l: any) => l.discordId === userId);
       if (!existing) {
         embed.setDescription('ℹ️ No linked account found. Use `/link account` to link your TeamSpeak account.');
         embed.setColor(0x5865F2);

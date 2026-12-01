@@ -4,9 +4,9 @@
  */
 
 import { EventEmitter } from 'node:events';
-import { createLogger } from '../../../shared/utils/logger.js';
-import { BridgeError } from '../../../shared/utils/errors.js';
-import type { ChatConfig, ChannelMapping, TSClient, DiscordMessage } from '../../../shared/types/index.js';
+import { createLogger } from '../../shared/utils/logger.js';
+import { BridgeError } from '../../shared/utils/errors.js';
+import type { ChatConfig, ChannelMapping, TSClient, DiscordMessage } from '../../shared/types/index.js';
 
 const logger = createLogger('bridge:chat');
 
@@ -18,6 +18,14 @@ export interface ChatSyncEvents {
   'mention:ts_poke': [string, string];
   'command:execute': [string, string, string[]];
   'reaction:sync': [string, string, string];
+  'edit:teamspeak': [{ tsMessageId: string; newContent: string }];
+  'delete:teamspeak': [{ tsMessageId: string }];
+  'edit:discord': [{ dcMessageId: string; newContent: string }];
+  'delete:discord': [{ dcMessageId: string }];
+  'send:discord': [{ channelId: string; content: string; options?: { embeds?: any[]; files?: any[] } }];
+  'send:teamspeak': [{ channelId: string; content: string }];
+  'send:teamspeak:private': [{ targetId: string; message: string }];
+  'send:discord:dm': [{ userId: string; message: string }];
 }
 
 export interface MessageMapping {
@@ -92,7 +100,7 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
       const cacheKey = `ts:${client.clid}:${Date.now()}`;
       this.messageCache.set(cacheKey, { tsMessageId: `${client.clid}-${Date.now()}`, dcMessageId: messageId, timestamp: Date.now(), authorTsId: client.clientUniqueIdentifier });
       logger.debug({ clid: client.clid, dcChannelId: mapping.discordChannelId }, 'Synced TS -> DC message');
-      this.emit('ts:message', client.clid, message, client, targetMode, target);
+      this.emit('ts:message', client.clid, message, client as any, targetMode, target);
     } catch (error) {
       logger.error({ error }, 'Failed to sync TS -> DC message');
       this.emit('message:error', error as Error, 'ts->dc');
@@ -106,8 +114,9 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
     mapping: { discordChannelId: string }
   ): Promise<void> {
     const parts = message.slice(1).split(' ');
-    const command = parts[0].toLowerCase();
+    const command = parts[0]?.toLowerCase() ?? '';
     const args = parts.slice(1);
+    if (!command) return;
     logger.debug({ clid, command, args }, 'TS command received');
     this.emit('command:execute', 'teamspeak', command, args);
     const response = await this.executeCommand(command, args, client);
@@ -215,7 +224,7 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
         await this.handleDiscordCommand(message);
         return;
       }
-      if (message.mentions?.users?.length > 0) {
+      if (message.mentions?.users && message.mentions.users.length > 0) {
         await this.handleMentions(message);
       }
       const mapping = this.findTSMappingForDC(message.channelId);
@@ -228,7 +237,7 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
       const cacheKey = `dc:${message.id}`;
       this.messageCache.set(cacheKey, { dcMessageId: message.id, tsMessageId: `dc-${message.id}`, timestamp: Date.now(), authorDcId: message.authorId });
       logger.debug({ dcChannelId: message.channelId, tsChannelId: mapping.tsChannelId }, 'Synced DC -> TS message');
-      this.emit('dc:message', message);
+      this.emit('dc:message', message as any);
     } catch (error) {
       logger.error({ error }, 'Failed to sync DC -> TS message');
       this.emit('message:error', error as Error, 'dc->ts');
@@ -237,8 +246,9 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
 
   private async handleDiscordCommand(message: any): Promise<void> {
     const parts = message.content.slice(1).split(' ');
-    const command = parts[0].toLowerCase();
+    const command = parts[0]?.toLowerCase() ?? '';
     const args = parts.slice(1);
+    if (!command) return;
     logger.debug({ authorId: message.authorId, command, args }, 'Discord command received');
     if (command === 'poke' && message.mentions?.users?.[0]) {
       const targetUserId = message.mentions.users[0];
@@ -393,6 +403,12 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
   }
 
   async handleDiscordReactionRemove(reaction: { messageId: string; emoji: { name?: string; id?: string } }, userId: string): Promise<void> {
+    const cacheKey = `dc:${reaction.messageId}`;
+    const cached = this.messageCache.get(cacheKey);
+    if (cached?.tsMessageId) {
+      const emoji = reaction.emoji.name || reaction.emoji.id || '';
+      this.emit('reaction:sync', 'discord', cached.tsMessageId, emoji);
+    }
   }
 
   async handleDiscordThreadCreate(thread: { id: string; name: string; parentId: string }): Promise<void> {

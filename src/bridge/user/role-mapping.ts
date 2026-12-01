@@ -6,7 +6,8 @@
 import { EventEmitter } from 'node:events';
 import { createLogger } from '../../shared/utils/logger.js';
 import { BridgeError } from '../../shared/utils/errors.js';
-import type { RoleMapping, BridgeConfig, TSClient, DiscordVoiceState } from '../../shared/types/index.js';
+import type { RoleMapping, TSClient, DiscordVoiceState } from '../../shared/types/index.js';
+import type { Config } from '../../config/schema.js';
 
 const logger = createLogger('bridge:user:role-mapping');
 
@@ -16,12 +17,12 @@ export interface RoleMappingManagerEvents {
 }
 
 export class RoleMappingManager extends EventEmitter<RoleMappingManagerEvents> {
-  private config: BridgeConfig;
+  private config: Config;
   private mappings: Map<string, RoleMapping> = new Map();
   private tsGroupToMapping: Map<string, string> = new Map(); // tsServerGroupId -> mappingId
   private discordRoleToMapping: Map<string, string> = new Map(); // discordRoleId -> mappingId
 
-  constructor(config: BridgeConfig) {
+  constructor(config: Config) {
     super();
     this.config = config;
     this.setMaxListeners(100);
@@ -194,6 +195,6 @@ export class RoleMappingManager extends EventEmitter<RoleMappingManagerEvents> {
   }
 }
 
-export function createRoleMappingManager(config: BridgeConfig): RoleMappingManager {
+export function createRoleMappingManager(config: Config): RoleMappingManager {
   return new RoleMappingManager(config);
 }

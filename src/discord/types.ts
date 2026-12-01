@@ -3,7 +3,35 @@
  * Types for Discord.js v14 integration
  */
 
-import type { DiscordUser, DiscordGuildMember, DiscordVoiceState, DiscordChannel } from '../shared/types.js';
+import type {
+  DiscordUser,
+  DiscordGuildMember,
+  DiscordVoiceState,
+  DiscordChannel
+} from '@shared/types/index.js';
+import {
+  Partials,
+  Client,
+} from 'discord.js';
+import type {
+  CommandInteraction,
+  ChatInputCommandInteraction,
+  AutocompleteInteraction,
+  Guild,
+  GuildMember,
+  VoiceState,
+  Message,
+  Channel,
+  Collection,
+  MessageReaction,
+  User,
+  ReactionEmoji,
+  ThreadChannel,
+  ThreadMember,
+  Interaction,
+  ApplicationCommandPermissions,
+  Presence
+} from 'discord.js';
 
 // Re-export shared types
 export type {
@@ -63,7 +91,7 @@ export interface SlashCommandOption {
 
 export interface SlashCommandHandler {
   data: SlashCommandData;
-  execute: (interaction: CommandInteraction) => Promise<void>;
+  execute: (interaction: ChatInputCommandInteraction) => Promise<void>;
   autocomplete?: (interaction: AutocompleteInteraction) => Promise<void>;
 }
 
@@ -120,7 +148,7 @@ export interface DiscordEventMap {
 
   // Voice events
   'voiceStateUpdate': [VoiceState, VoiceState];
-  'voiceServerUpdate': [VoiceServerUpdate];
+  // 'voiceServerUpdate': [VoiceServerUpdate]; // Not available in v14
 
   // Message events
   'messageCreate': [Message];
@@ -140,7 +168,7 @@ export interface DiscordEventMap {
   'threadDelete': [ThreadChannel];
   'threadListSync': [ThreadChannel[]];
   'threadMemberUpdate': [ThreadMember, ThreadMember];
-  'threadMembersUpdate': [ThreadMembersUpdate];
+  // 'threadMembersUpdate': [ThreadMembersUpdate]; // Not available in v14
 
   // Interaction events
   'interactionCreate': [Interaction];
@@ -180,7 +208,6 @@ export type {
   NewsChannel,
   StageChannel,
   VoiceState,
-  VoiceServerUpdate,
   Interaction,
   CommandInteraction,
   AutocompleteInteraction,
@@ -192,7 +219,6 @@ export type {
   ApplicationCommandPermissionType,
   ApplicationCommandPermissions,
   ThreadMember,
-  ThreadMembersUpdate,
   Presence,
   Activity,
   ActivityType,
@@ -203,7 +229,7 @@ export type {
   APIApplicationCommandOption,
   APIApplicationCommandInteractionDataOption,
   APIMessageComponentInteractionData,
-  APIModalSubmitInteractionData,
+  // APIModalSubmitInteractionData, // Use APIModalSubmitInteractionMetadata instead
 } from 'discord.js';
 
 // ============================================================================
@@ -214,7 +240,7 @@ export interface DiscordBotConfig {
   token: string;
   clientId: string;
   guildId: string;
-  intents: GatewayIntentBits[];
+  intents: string[];
   partials: Partials[];
   allowedMentions: {
     parse: ('users' | 'roles' | 'everyone')[];

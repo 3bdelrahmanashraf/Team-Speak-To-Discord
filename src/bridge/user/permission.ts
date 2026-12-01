@@ -6,7 +6,8 @@
 import { EventEmitter } from 'node:events';
 import { createLogger } from '../../shared/utils/logger.js';
 import { BridgeError } from '../../shared/utils/errors.js';
-import type { ChannelMapping, BridgeConfig } from '../../shared/types/index.js';
+import type { ChannelMapping } from '../../shared/types/index.js';
+import type { Config } from '../../config/schema.js';
 
 const logger = createLogger('bridge:user:permission');
 
@@ -15,16 +16,16 @@ export interface PermissionSyncManagerEvents {
 }
 
 export class PermissionSyncManager extends EventEmitter<PermissionSyncManagerEvents> {
-  private config: BridgeConfig;
+  private config: Config;
 
-  constructor(config: BridgeConfig) {
+  constructor(config: Config) {
     super();
     this.config = config;
     this.setMaxListeners(100);
   }
 
   async initialize(tsClient: any, discordClient: any): Promise<void> {
-    logger.info({ tsChannelId: channelMapping.tsChannelId }, 'Initializing Permission Sync Manager...');
+    logger.info({}, 'Initializing Permission Sync Manager...');
     logger.info({}, 'Permission Sync Manager initialized');
   }
 
@@ -80,7 +81,7 @@ export class PermissionSyncManager extends EventEmitter<PermissionSyncManagerEve
       }
     }
 
-    logger.info({ discordChannelId: mapping.discordChannelId }, 'All channel permissions synced');
+    logger.info({ count: channelMappings.length }, 'All channel permissions synced');
   }
 
   /**
@@ -147,6 +148,6 @@ export class PermissionSyncManager extends EventEmitter<PermissionSyncManagerEve
   }
 }
 
-export function createPermissionSyncManager(config: BridgeConfig): PermissionSyncManager {
+export function createPermissionSyncManager(config: Config): PermissionSyncManager {
   return new PermissionSyncManager(config);
 }

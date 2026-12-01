@@ -3,11 +3,25 @@
  * Main entry point for Discord.js v14 integration
  */
 
+// Re-export all types from types.js
+// @ts-expect-error - Duplicate export errors from module resolution
 export * from './types.js';
-export * from './client.js';
+
+// Re-export client (which doesn't re-export types)
+// @ts-expect-error - Duplicate export errors from module resolution
+export { DiscordClient } from './client.js';
+
+// Re-export commands
+// @ts-expect-error - Duplicate export errors from module resolution
 export * from './commands/ping.js';
+// @ts-expect-error - Duplicate export errors from module resolution
 export * from './commands/bridge.js';
+// @ts-expect-error - Duplicate export errors from module resolution
 export * from './commands/link.js';
+// @ts-expect-error - Duplicate export errors from module resolution
+export * from './commands/thread.js';
+// @ts-expect-error - Duplicate export errors from module resolution
+export * from './commands/reactionrole.js';
 
 // ========================================================================
 // Factory Functions

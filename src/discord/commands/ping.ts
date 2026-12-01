@@ -3,14 +3,14 @@
  * Simple health check command
  */
 
-import type { SlashCommandHandler, CommandContext } from '../types.js';
-import { SlashCommandBuilder } from 'discord.js';
+import type { SlashCommandHandler } from '../types.js';
+import { SlashCommandBuilder, ChatInputCommandInteraction } from 'discord.js';
 
 const data = new SlashCommandBuilder()
   .setName('ping')
   .setDescription('Check bot latency and health');
 
-async function execute(interaction: CommandContext['interaction']): Promise<void> {
+async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
   const sent = await interaction.reply({ content: 'Pinging...', fetchReply: true });
   const latency = sent.createdTimestamp - interaction.createdTimestamp;
   const apiLatency = Math.round(sent.client.ws.ping);
@@ -23,9 +23,9 @@ async function execute(interaction: CommandContext['interaction']): Promise<void
 }
 
 export const pingCommand = {
-  data,
+  data: data.toJSON(),
   execute,
 } satisfies {
   data: ReturnType<typeof SlashCommandBuilder.prototype.toJSON>;
-  execute: (interaction: CommandContext['interaction']) => Promise<void>;
+  execute: (interaction: ChatInputCommandInteraction) => Promise<void>;
 };

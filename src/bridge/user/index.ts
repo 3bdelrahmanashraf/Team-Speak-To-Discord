@@ -12,8 +12,8 @@ import type {
   TSClient,
   DiscordVoiceState,
   ChannelMapping,
-  BridgeConfig,
 } from '../../shared/types/index.js';
+import type { Config } from '../../config/schema.js';
 import { UserLinkManager } from './link.js';
 import { RoleMappingManager } from './role-mapping.js';
 import { PermissionSyncManager } from './permission.js';
@@ -39,7 +39,7 @@ export interface UserManagerEvents {
 }
 
 export class UserManager extends EventEmitter<UserManagerEvents> {
-  private config: BridgeConfig;
+  private config: Config;
   private userLinkManager: UserLinkManager;
   private roleMappingManager: RoleMappingManager;
   private permissionSyncManager: PermissionSyncManager;
@@ -48,7 +48,7 @@ export class UserManager extends EventEmitter<UserManagerEvents> {
   private presenceSyncManager: PresenceSyncManager;
   private moderationSyncManager: ModerationSyncManager;
 
-  constructor(config: BridgeConfig) {
+  constructor(config: Config) {
     super();
     this.config = config;
     this.setMaxListeners(100);
@@ -256,6 +256,6 @@ export class UserManager extends EventEmitter<UserManagerEvents> {
   }
 }
 
-export function createUserManager(config: BridgeConfig): UserManager {
+export function createUserManager(config: Config): UserManager {
   return new UserManager(config);
 }

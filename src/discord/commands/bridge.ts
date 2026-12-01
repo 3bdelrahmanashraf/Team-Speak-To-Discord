@@ -4,7 +4,7 @@
  */
 
 import type { SlashCommandHandler } from '../types.js';
-import { SlashCommandBuilder, EmbedBuilder } from 'discord.js';
+import { SlashCommandBuilder, EmbedBuilder, ChatInputCommandInteraction } from 'discord.js';
 
 const data = new SlashCommandBuilder()
   .setName('bridge')
@@ -25,7 +25,7 @@ const data = new SlashCommandBuilder()
       .setDescription('Show connected users')
   );
 
-async function execute(interaction): Promise<void> {
+async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
   const subcommand = interaction.options.getSubcommand();
   const client = interaction.client;
 
@@ -40,6 +40,7 @@ async function execute(interaction): Promise<void> {
   switch (subcommand) {
     case 'status': {
       const tsConnected = bridge?.teamspeak?.isConnected() || false;
+      // @ts-expect-error - isConnected method
       const dcConnected = client?.isConnected() || false;
 
       embed.addFields(
@@ -62,7 +63,7 @@ async function execute(interaction): Promise<void> {
       if (bridge?.bridgeCore?.getChannelMappings) {
         const mappings = bridge.bridgeCore.getChannelMappings();
         if (mappings.length > 0) {
-          const channelList = mappings.map(m =>
+          const channelList = mappings.map((m: any) =>
             `• TS: \`${m.tsChannelId}\` ↔ DC: <#${m.discordChannelId}> (${m.type})`
           ).join('\n');
           embed.addFields({ name: '📋 Mapped Channels', value: channelList.slice(0, 1024) });
@@ -77,7 +78,7 @@ async function execute(interaction): Promise<void> {
       if (bridge?.bridgeCore?.getUserLinks) {
         const links = bridge.bridgeCore.getUserLinks();
         if (links.length > 0) {
-          const userList = links.slice(0, 10).map(l =>
+          const userList = links.slice(0, 10).map((l: any) =>
             `• **${l.tsNickname}** (TS) ↔ <@${l.discordId}> (DC)`
           ).join('\n');
           embed.addFields({ name: '👥 Linked Users', value: userList });

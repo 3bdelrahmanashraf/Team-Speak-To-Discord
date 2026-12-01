@@ -366,6 +366,23 @@ export interface TSChatMessageEvent extends BridgeEvent<{
   type: 'ts.chat.message';
 }
 
+export interface TSAudioPacketEvent extends BridgeEvent<{
+  clid: string;
+  pcm: Float32Array;
+  sequence?: number;
+  timestamp?: number;
+}> {
+  type: 'ts.audio.packet';
+}
+
+export interface DiscordAudioPacketEvent extends BridgeEvent<{
+  userId: string;
+  opusData: Uint8Array;
+  sequence?: number;
+}> {
+  type: 'discord.audio.packet';
+}
+
 export interface DiscordVoiceStateUpdateEvent extends BridgeEvent<{
   oldState: DiscordVoiceState | null;
   newState: DiscordVoiceState | null;
@@ -412,6 +429,8 @@ export type BridgeEvents =
   | TSClientMoveEvent
   | TSClientTalkEvent
   | TSChatMessageEvent
+  | TSAudioPacketEvent
+  | DiscordAudioPacketEvent
   | DiscordVoiceStateUpdateEvent
   | DiscordMessageCreateEvent
   | DiscordMessageUpdateEvent

@@ -6,7 +6,8 @@
 import { EventEmitter } from 'node:events';
 import { createLogger } from '../../shared/utils/logger.js';
 import { BridgeError } from '../../shared/utils/errors.js';
-import type { UserLink, BridgeConfig, TSClient, DiscordVoiceState } from '../../shared/types/index.js';
+import type { UserLink, TSClient, DiscordVoiceState } from '../../shared/types/index.js';
+import type { Config } from '../../config/schema.js';
 
 const logger = createLogger('bridge:user:presence');
 
@@ -21,10 +22,10 @@ export interface PresenceStatus {
 }
 
 export class PresenceSyncManager extends EventEmitter<PresenceSyncManagerEvents> {
-  private config: BridgeConfig;
+  private config: Config;
   private presenceCache: Map<string, PresenceStatus> = new Map();
 
-  constructor(config: BridgeConfig) {
+  constructor(config: Config) {
     super();
     this.config = config;
     this.setMaxListeners(100);
@@ -159,11 +160,11 @@ export class PresenceSyncManager extends EventEmitter<PresenceSyncManagerEvents>
     return Array.from(this.presenceCache.values());
   }
 
-  private findLinkByTS(tsUniqueId: string): { tsUniqueId: string; discordId: string } | undefined {
+  private findLinkByTS(tsUniqueId: string): UserLink | undefined {
     return undefined;
   }
 
-  private findLinkByDiscord(discordId: string): { tsUniqueId: string; discordId: string } | undefined {
+  private findLinkByDiscord(discordId: string): UserLink | undefined {
     return undefined;
   }
 
@@ -189,6 +190,6 @@ export class PresenceSyncManager extends EventEmitter<PresenceSyncManagerEvents>
   }
 }
 
-export function createPresenceSyncManager(config: BridgeConfig): PresenceSyncManager {
+export function createPresenceSyncManager(config: Config): PresenceSyncManager {
   return new PresenceSyncManager(config);
 }

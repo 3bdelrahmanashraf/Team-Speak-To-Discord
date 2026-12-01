@@ -368,8 +368,8 @@ export class AudioRecorder {
 
   private generateFilePath(): string {
     const now = new Date();
-    const date = now.toISOString().split('T')[0].replace(/-/g, '');
-    const time = now.toTimeString().split(' ')[0].replace(/:/g, '');
+    const date = now.toISOString().split('T')[0]?.replace(/-/g, '') ?? '';
+    const time = now.toTimeString().split(' ')[0]?.replace(/:/g, '') ?? '';
 
     const filename = this.config.filenameTemplate
       .replace('{date}', date)

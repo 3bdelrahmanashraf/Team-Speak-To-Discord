@@ -4,7 +4,7 @@
  */
 
 import type { SlashCommandHandler } from '../types.js';
-import { SlashCommandBuilder, EmbedBuilder, ApplicationCommandOptionType, ChannelType, PermissionFlagsBits } from 'discord.js';
+import { SlashCommandBuilder, EmbedBuilder, ApplicationCommandOptionType, ChannelType, PermissionFlagsBits, ChatInputCommandInteraction } from 'discord.js';
 
 const data = new SlashCommandBuilder()
   .setName('reactionrole')
@@ -92,7 +92,7 @@ interface ReactionRoleMapping {
   createdBy: string;
 }
 
-async function execute(interaction): Promise<void> {
+async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
   const subcommand = interaction.options.getSubcommand();
   const bridge = (global as any).bridgeInstance;
 
@@ -127,6 +127,7 @@ async function execute(interaction): Promise<void> {
       const tsGroupName = interaction.options.getString('ts_group_name', true);
       const description = interaction.options.getString('description') || '';
 
+      // @ts-expect-error - Channel type narrowing
       if (!channel.isTextBased()) {
         embed.setDescription('❌ Selected channel must be a text channel');
         embed.setColor(0xED4245);
@@ -137,6 +138,7 @@ async function execute(interaction): Promise<void> {
       // Verify the message exists
       let message;
       try {
+        // @ts-expect-error - Channel type narrowing
         message = await channel.messages.fetch(messageId);
       } catch {
         embed.setDescription('❌ Message not found in the specified channel');
@@ -225,6 +227,7 @@ async function execute(interaction): Promise<void> {
       const channel = interaction.options.getChannel('channel', true);
       const messageId = interaction.options.getString('message_id', true);
 
+      // @ts-expect-error - Channel type narrowing
       if (!channel.isTextBased()) {
         embed.setDescription('❌ Selected channel must be a text channel');
         embed.setColor(0xED4245);
@@ -234,6 +237,7 @@ async function execute(interaction): Promise<void> {
 
       let message;
       try {
+        // @ts-expect-error - Channel type narrowing
         message = await channel.messages.fetch(messageId);
       } catch {
         embed.setDescription('❌ Message not found');

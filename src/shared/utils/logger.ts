@@ -34,7 +34,7 @@ export function createLogger(name?: string): Logger {
       level: logLevel,
       base: {
         service: 'teamspeak-discord-bridge',
-        version: process.env.npm_package_version || '0.1.0',
+        version: process.env['npm_package_version'] || '0.1.0',
         environment: config.environment,
       },
       formatters: {

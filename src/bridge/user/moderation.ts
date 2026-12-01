@@ -6,7 +6,8 @@
 import { EventEmitter } from 'node:events';
 import { createLogger } from '../../shared/utils/logger.js';
 import { BridgeError } from '../../shared/utils/errors.js';
-import type { UserLink, BridgeConfig, TSClient } from '../../shared/types/index.js';
+import type { UserLink, TSClient } from '../../shared/types/index.js';
+import type { Config } from '../../config/schema.js';
 
 const logger = createLogger('bridge:user:moderation');
 
@@ -30,10 +31,10 @@ export interface ModerationAction {
 }
 
 export class ModerationSyncManager extends EventEmitter<ModerationSyncManagerEvents> {
-  private config: BridgeConfig;
+  private config: Config;
   private moderationLog: ModerationAction[] = [];
 
-  constructor(config: BridgeConfig) {
+  constructor(config: Config) {
     super();
     this.config = config;
     this.setMaxListeners(100);
@@ -280,6 +281,6 @@ export class ModerationSyncManager extends EventEmitter<ModerationSyncManagerEve
   }
 }
 
-export function createModerationSyncManager(config: BridgeConfig): ModerationSyncManager {
+export function createModerationSyncManager(config: Config): ModerationSyncManager {
   return new ModerationSyncManager(config);
 }

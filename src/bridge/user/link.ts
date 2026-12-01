@@ -6,7 +6,8 @@
 import { EventEmitter } from 'node:events';
 import { createLogger } from '../../shared/utils/logger.js';
 import { BridgeError } from '../../shared/utils/errors.js';
-import type { UserLink, BridgeConfig, TSClient, DiscordVoiceState } from '../../shared/types/index.js';
+import type { UserLink, TSClient, DiscordVoiceState } from '../../shared/types/index.js';
+import type { Config } from '../../config/schema.js';
 
 const logger = createLogger('bridge:user:link');
 
@@ -16,12 +17,12 @@ export interface LinkManagerEvents {
 }
 
 export class UserLinkManager extends EventEmitter<LinkManagerEvents> {
-  private config: BridgeConfig;
+  private config: Config;
   private links: Map<string, UserLink> = new Map();
   private tsToLink: Map<string, string> = new Map(); // tsUniqueId -> linkId
   private discordToLink: Map<string, string> = new Map(); // discordId -> linkId
 
-  constructor(config: BridgeConfig) {
+  constructor(config: Config) {
     super();
     this.config = config;
     this.setMaxListeners(100);
@@ -126,6 +127,6 @@ export class UserLinkManager extends EventEmitter<LinkManagerEvents> {
   }
 }
 
-export function createLinkManager(config: BridgeConfig): UserLinkManager {
+export function createLinkManager(config: Config): UserLinkManager {
   return new UserLinkManager(config);
 }

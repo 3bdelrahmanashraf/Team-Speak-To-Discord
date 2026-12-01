@@ -304,13 +304,17 @@ class ConfigManager {
 
     for (let i = 0; i < keys.length - 1; i++) {
       const key = keys[i];
+      if (key === undefined) continue;
       if (!(key in current) || typeof current[key] !== 'object' || current[key] === null) {
         current[key] = {};
       }
       current = current[key] as Record<string, unknown>;
     }
 
-    current[keys[keys.length - 1]] = value;
+    const lastKey = keys[keys.length - 1];
+    if (lastKey !== undefined) {
+      current[lastKey] = value;
+    }
   }
 
   /**

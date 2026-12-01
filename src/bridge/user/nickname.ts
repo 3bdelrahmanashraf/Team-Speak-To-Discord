@@ -6,7 +6,8 @@
 import { EventEmitter } from 'node:events';
 import { createLogger } from '../../shared/utils/logger.js';
 import { BridgeError } from '../../shared/utils/errors.js';
-import type { UserLink, BridgeConfig, TSClient } from '../../shared/types/index.js';
+import type { UserLink, TSClient } from '../../shared/types/index.js';
+import type { Config } from '../../config/schema.js';
 
 const logger = createLogger('bridge:user:nickname');
 
@@ -15,9 +16,9 @@ export interface NicknameSyncManagerEvents {
 }
 
 export class NicknameSyncManager extends EventEmitter<NicknameSyncManagerEvents> {
-  private config: BridgeConfig;
+  private config: Config;
 
-  constructor(config: BridgeConfig) {
+  constructor(config: Config) {
     super();
     this.config = config;
     this.setMaxListeners(100);
@@ -121,16 +122,18 @@ export class NicknameSyncManager extends EventEmitter<NicknameSyncManagerEvents>
     await this.syncNickname(link, 'discord', newNickname);
   }
 
-  private findLinkByTS(tsUniqueId: string): { tsUniqueId: string; discordId: string } | undefined {
+  private findLinkByTS(tsUniqueId: string): UserLink | undefined {
     // This would be provided by the UserLinkManager
+    // Returning minimal UserLink for type compatibility
     return undefined;
   }
 
-  private findLinkByDiscord(discordId: string): { tsUniqueId: string; discordId: string } | undefined {
+  private findLinkByDiscord(discordId: string): UserLink | undefined {
+    // This would be provided by the UserLinkManager
     return undefined;
   }
 }
 
-export function createNicknameSyncManager(config: BridgeConfig): NicknameSyncManager {
+export function createNicknameSyncManager(config: Config): NicknameSyncManager {
   return new NicknameSyncManager(config);
 }

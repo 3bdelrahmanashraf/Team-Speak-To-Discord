@@ -3,8 +3,8 @@
  * Manages voice connections, audio reception, and transmission
  */
 
-import { VoiceConnection, VoiceConnectionStatus, AudioPlayer, AudioPlayerStatus, createAudioPlayer, createAudioResource, joinVoiceChannel, VoiceConnectionDisconnectReason, VoiceConnectionEvents, AudioPlayerEvents, StreamType, entersState } from '@discordjs/voice';
-import { VoiceConnection as DiscordVoiceConnection, VoiceChannel, Guild } from 'discord.js';
+import { VoiceConnection, VoiceConnectionStatus, AudioPlayer, AudioPlayerStatus, createAudioPlayer, createAudioResource, joinVoiceChannel, VoiceConnectionDisconnectReason, StreamType, entersState } from '@discordjs/voice';
+import { VoiceChannel, Guild } from 'discord.js';
 import { EventEmitter } from 'node:events';
 import { createLogger } from '../../shared/utils/logger.js';
 import { BridgeError } from '../../shared/utils/errors.js';
@@ -248,7 +248,7 @@ export class DiscordVoiceHandler extends EventEmitter<DiscordVoiceEvents> {
     if (!connection) return null;
 
     return {
-      connected: connection.state?.status === 'Ready',
+      connected: connection.state?.status === VoiceConnectionStatus.Ready,
       channelId: null, // Would need to track this
       guildId,
     };
@@ -256,7 +256,7 @@ export class DiscordVoiceHandler extends EventEmitter<DiscordVoiceEvents> {
 
   isConnected(guildId: string): boolean {
     const connection = this.connections.get(guildId);
-    return connection?.state?.status === 'Ready' || false;
+    return connection?.state?.status === VoiceConnectionStatus.Ready || false;
   }
 
   async leaveChannel(guildId: string): Promise<void> {

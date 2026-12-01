@@ -4,7 +4,7 @@
  */
 
 import type { SlashCommandHandler } from '../types.js';
-import { SlashCommandBuilder, EmbedBuilder, ApplicationCommandOptionType, ChannelType } from 'discord.js';
+import { SlashCommandBuilder, EmbedBuilder, ApplicationCommandOptionType, ChannelType, ChatInputCommandInteraction } from 'discord.js';
 
 const data = new SlashCommandBuilder()
   .setName('thread')
@@ -61,7 +61,7 @@ const data = new SlashCommandBuilder()
       )
   );
 
-async function execute(interaction): Promise<void> {
+async function execute(interaction: ChatInputCommandInteraction): Promise<void> {
   const subcommand = interaction.options.getSubcommand();
   const bridge = (global as any).bridgeInstance;
 
@@ -91,7 +91,7 @@ async function execute(interaction): Promise<void> {
       }
 
       // Check if already mapped
-      const existing = bridge.bridgeCore.getChannelMappings().find(m => m.tsChannelId === tsChannelId);
+      const existing = bridge.bridgeCore.getChannelMappings().find((m: any) => m.tsChannelId === tsChannelId);
       if (existing) {
         embed.setDescription(`⚠️ TS channel \`${tsChannelId}\` is already mapped to <#${existing.discordChannelId}>`);
         embed.setColor(0xFAA61A);
@@ -134,7 +134,7 @@ async function execute(interaction): Promise<void> {
         return;
       }
 
-      const existing = bridge.bridgeCore.getChannelMappings().find(m => m.tsChannelId === tsChannelId);
+      const existing = bridge.bridgeCore.getChannelMappings().find((m: any) => m.tsChannelId === tsChannelId);
       if (!existing) {
         embed.setDescription(`ℹ️ No mapping found for TS channel \`${tsChannelId}\``);
         embed.setColor(0x5865F2);
@@ -160,7 +160,7 @@ async function execute(interaction): Promise<void> {
         return;
       }
 
-      const mappings = bridge.bridgeCore.getChannelMappings().filter(m => m.type === 'thread' || m.type === 'both');
+      const mappings = bridge.bridgeCore.getChannelMappings().filter((m: any) => m.type === 'thread' || m.type === 'both');
 
       if (mappings.length === 0) {
         embed.setDescription('ℹ️ No thread mappings configured. Use `/thread create` to add one.');
@@ -169,7 +169,7 @@ async function execute(interaction): Promise<void> {
         return;
       }
 
-      const list = mappings.map(m =>
+      const list = mappings.map((m: any) =>
         `• TS: \`${m.tsChannelId}\` ↔ DC: <#${m.discordChannelId}> (${m.threadNamePrefix || 'auto'})`
       ).join('\n');
 
