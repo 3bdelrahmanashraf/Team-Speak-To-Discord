@@ -60,7 +60,7 @@ export class AdaptiveBitrateController {
   constructor(config: Partial<BitrateConfig> = {}) {
     this.config = { ...DEFAULT_CONFIG, ...config };
     this.currentBitrate = this.config.initialBitrate;
-    logger.info('Adaptive bitrate controller initialized', this.config);
+    logger.info({ config: this.config }, 'Adaptive bitrate controller initialized');
   }
 
   /**
@@ -153,7 +153,7 @@ export class AdaptiveBitrateController {
     const oldBitrate = this.currentBitrate;
     this.currentBitrate = newBitrate;
 
-    logger.info('Bitrate adjusted', {
+    logger.info({
       oldBitrate,
       newBitrate,
       quality,
@@ -161,7 +161,7 @@ export class AdaptiveBitrateController {
       jitter: stats.jitter,
       packetLoss: stats.packetLoss,
       reason,
-    });
+    }, 'Bitrate adjusted');
 
     return {
       bitrate: this.currentBitrate,
@@ -263,7 +263,7 @@ export class AdaptiveBitrateController {
     this.currentBitrate = Math.max(this.config.minBitrate, Math.min(this.config.maxBitrate, bitrate));
     this.consecutiveGood = 0;
     this.consecutiveBad = 0;
-    logger.info('Bitrate manually set', { bitrate: this.currentBitrate });
+    logger.info({ bitrate: this.currentBitrate }, 'Bitrate manually set');
   }
 
   /**
@@ -276,7 +276,7 @@ export class AdaptiveBitrateController {
     this.consecutiveBad = 0;
     this.stabilityCounter = 0;
     this.lastUpdate = 0;
-    logger.info('Adaptive bitrate controller reset');
+    logger.info({}, 'Adaptive bitrate controller reset');
   }
 
   /**
@@ -347,11 +347,15 @@ export class NetworkMonitor {
     // Calculate jitter as mean absolute deviation
     let jitter = 0;
     if (this.rttSamples.length > 1) {
-      const diffs = [];
+      const diffs: number[] = [];
       for (let i = 1; i < this.rttSamples.length; i++) {
-        diffs.push(Math.abs(this.rttSamples[i] - this.rttSamples[i - 1]));
+        const current = this.rttSamples[i];
+        const previous = this.rttSamples[i - 1];
+        if (current !== undefined && previous !== undefined) {
+          diffs.push(Math.abs(current - previous));
+        }
       }
-      jitter = diffs.reduce((a, b) => a + b, 0) / diffs.length;
+      jitter = diffs.length > 0 ? diffs.reduce((a, b) => a + b, 0) / diffs.length : 0;
     }
 
     const packetLoss = this.totalPackets > 0

@@ -126,7 +126,7 @@ class WAVWriter {
     const buffer = Buffer.alloc(audio.length * bytesPerSample);
 
     for (let i = 0; i < audio.length; i++) {
-      let sample = Math.max(-1, Math.min(1, audio[i]));
+      const sample = Math.max(-1, Math.min(1, audio[i] as number));
 
       if (this.bitDepth === 16) {
         const value = sample < 0 ? sample * 0x8000 : sample * 0x7FFF;
@@ -196,11 +196,11 @@ export class AudioRecorder {
       mkdirSync(this.config.outputDir, { recursive: true });
     }
 
-    logger.info('Audio recorder initialized', {
+    logger.info({
       outputDir: this.config.outputDir,
       format: this.config.format,
       sampleRate: this.config.sampleRate,
-    });
+    }, 'Audio recorder initialized');
   }
 
   /**
@@ -208,7 +208,7 @@ export class AudioRecorder {
    */
   start(participants: string[] = []): void {
     if (this.isRecording) {
-      logger.warn('Recording already in progress');
+      logger.warn({}, 'Recording already in progress');
       return;
     }
 
@@ -237,10 +237,10 @@ export class AudioRecorder {
       }, this.config.maxDuration * 1000);
     }
 
-    logger.info('Recording started', {
+    logger.info({
       filePath,
       participants: participants.length,
-    });
+    }, 'Recording started');
   }
 
   /**
@@ -248,7 +248,11 @@ export class AudioRecorder {
    */
   stop(): RecordingMetadata | null {
     if (!this.isRecording || !this.writer) {
-      logger.warn('No active recording to stop');
+      logger.warn({
+      duration: this.metadata.duration,
+      fileSize: this.metadata.fileSize,
+      filePath: this.metadata.filePath,
+    }, 'No active recording to stop');
       return null;
     }
 
@@ -268,11 +272,7 @@ export class AudioRecorder {
     // Save metadata
     this.saveMetadata();
 
-    logger.info('Recording stopped', {
-      duration: this.metadata.duration,
-      fileSize: this.metadata.fileSize,
-      filePath: this.metadata.filePath,
-    });
+    logger.info({}, 'Recording stopped');
 
     return { ...this.metadata };
   }
@@ -332,7 +332,7 @@ export class AudioRecorder {
   pause(): void {
     if (this.isRecording) {
       this.isRecording = false;
-      logger.info('Recording paused');
+      logger.info({}, 'Recording paused');
     }
   }
 
@@ -429,11 +429,11 @@ export class MultiTrackRecorder {
       }
     }
 
-    logger.info('Multi-track recording started', {
+    logger.info({
       participants: participants.length,
       mixed: this.config.recordMixed,
       individual: this.config.recordIndividual,
-    });
+    }, 'Multi-track recording started');
   }
 
   writeMixed(audio: Float32Array): void {
@@ -451,7 +451,7 @@ export class MultiTrackRecorder {
   } {
     this.isRecording = false;
 
-    const mixed = this.mixedRecorder?.stop();
+    const mixed = this.mixedRecorder?.stop() ?? undefined;
     const individual: RecordingMetadata[] = [];
 
     for (const [participant, recorder] of this.individualRecorders) {
@@ -462,10 +462,10 @@ export class MultiTrackRecorder {
     this.individualRecorders.clear();
     this.mixedRecorder = null;
 
-    logger.info('Multi-track recording stopped', {
+    logger.info({
       mixed: !!mixed,
       individualTracks: individual.length,
-    });
+    }, 'Multi-track recording stopped');
 
     return { mixed, individual };
   }

@@ -28,7 +28,7 @@ export class UserLinkManager extends EventEmitter<LinkManagerEvents> {
   }
 
   async initialize(tsClient: any, discordClient: any): Promise<void> {
-    logger.info('Initializing User Link Manager...');
+    logger.info({}, 'Initializing User Link Manager...');
     // Load persisted links from database (TODO)
     logger.info('User Link Manager initialized');
   }
@@ -73,13 +73,13 @@ export class UserLinkManager extends EventEmitter<LinkManagerEvents> {
     this.tsToLink.set(link.tsUniqueId, link.id);
     this.discordToLink.set(link.discordId, link.id);
 
-    logger.info('User linked', {
+    logger.info({
       linkId: link.id,
       tsUniqueId: link.tsUniqueId,
       discordId: link.discordId,
       tsNickname: link.tsNickname,
       discordUsername: link.discordUsername,
-    });
+    }, 'User linked');
 
     this.emit('user:linked', link);
     return link;
@@ -95,7 +95,7 @@ export class UserLinkManager extends EventEmitter<LinkManagerEvents> {
     this.tsToLink.delete(link.tsUniqueId);
     this.discordToLink.delete(link.discordId);
 
-    logger.info('User unlinked', { linkId, tsUniqueId: link.tsUniqueId, discordId: link.discordId });
+    logger.info({ linkId, tsUniqueId: link.tsUniqueId, discordId: link.discordId }, 'User unlinked');
 
     this.emit('user:unlinked', linkId);
     return true;
@@ -110,7 +110,7 @@ export class UserLinkManager extends EventEmitter<LinkManagerEvents> {
     const updatedLink = { ...link, ...data, lastSyncedAt: new Date() };
     this.links.set(linkId, updatedLink);
 
-    logger.debug('User link updated', { linkId });
+    logger.debug({ linkId }, 'User link updated');
     return updatedLink;
   }
 

@@ -44,7 +44,7 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
   };
 
   if (!webConfig.enabled) {
-    logger.info('Web dashboard is disabled');
+    logger.info({}, 'Web dashboard is disabled');
     return null as any;
   }
 
@@ -91,7 +91,7 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
     const { code, state, error } = request.query as { code?: string; state?: string; error?: string };
 
     if (error) {
-      logger.error('Discord OAuth error', { error });
+      logger.error({ error }, 'Discord OAuth error');
       return reply.redirect('/?error=oauth_failed');
     }
 
@@ -173,7 +173,7 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
 
       reply.redirect('/dashboard');
     } catch (error) {
-      logger.error('OAuth callback error', { error });
+      logger.error({ error }, 'OAuth callback error');
       reply.redirect('/?error=oauth_failed');
     }
   });
@@ -316,14 +316,14 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
   // Start server
   try {
     await fastify.listen({ port: webConfig.port, host: webConfig.host });
-    logger.info(`Web dashboard started on http://${webConfig.host}:${webConfig.port}`);
+    logger.info({ error }, `Web dashboard started on http://${webConfig.host}:${webConfig.port}`);
 
     // Set up WebSocket server for real-time updates
     setupWebSocket(fastify.server);
 
     return fastify;
   } catch (error) {
-    logger.error('Failed to start web server', { error });
+    logger.error({}, 'Failed to start web server');
     throw error;
   }
 }
@@ -332,16 +332,16 @@ function setupWebSocket(httpServer: any): void {
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
 
   wss.on('connection', (ws: WebSocket, request: any) => {
-    logger.debug('WebSocket client connected');
+    logger.debug({}, 'WebSocket client connected');
     wsClients.add(ws);
 
     ws.on('close', () => {
       wsClients.delete(ws);
-      logger.debug('WebSocket client disconnected');
+      logger.debug({}, 'WebSocket client disconnected');
     });
 
     ws.on('error', (error) => {
-      logger.error('WebSocket error', { error });
+      logger.error({ error }, 'WebSocket error');
       wsClients.delete(ws);
     });
 

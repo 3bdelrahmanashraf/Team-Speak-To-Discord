@@ -155,7 +155,7 @@ export class DiscordClient extends EventEmitter {
 
   async connect(): Promise<void> {
     if (this.state === 'connecting' || this.isConnected()) {
-      logger.warn('Already connecting or connected');
+      logger.warn({}, 'Already connecting or connected');
       return;
     }
 
@@ -185,7 +185,7 @@ export class DiscordClient extends EventEmitter {
     // Destroy client
     this.client.destroy();
     this.state = 'disconnected';
-    logger.info('Disconnected from Discord');
+    logger.info({}, 'Disconnected from Discord');
   }
 
   async reconnect(): Promise<void> {
@@ -206,16 +206,16 @@ export class DiscordClient extends EventEmitter {
     }
 
     this.state = 'reconnecting';
-    logger.info('Reconnecting to Discord...', {
+    logger.info({
       attempt: this.reconnectAttempts,
       maxAttempts: this.maxReconnectAttempts,
-    });
+    }, 'Reconnecting to Discord...');
 
     setTimeout(async () => {
       try {
         await this.connect();
       } catch (error) {
-        logger.error('Reconnection failed', { error });
+        logger.error({ error }, 'Reconnection failed');
       }
     }, this.reconnectInterval);
   }
@@ -230,7 +230,7 @@ export class DiscordClient extends EventEmitter {
     }
     this.commands[handler.data.name] = handler;
     this.commandData.push(handler.data);
-    logger.debug('Registered command', { name: handler.data.name });
+    logger.debug({ name: handler.data.name }, 'Registered command');
   }
 
   registerCommands(handlers: SlashCommandHandler[]): void {
@@ -240,7 +240,7 @@ export class DiscordClient extends EventEmitter {
   }
 
   async deployCommands(guildOnly: boolean = true): Promise<void> {
-    logger.info('Deploying slash commands...', { guildOnly, count: this.commandData.length });
+    logger.info({ guildOnly, count: this.commandData.length }, 'Deploying slash commands...');
 
     try {
       if (guildOnly) {
@@ -248,16 +248,14 @@ export class DiscordClient extends EventEmitter {
           Routes.applicationGuildCommands(this.config.clientId, this.config.guildId),
           { body: this.commandData }
         );
-        logger.info('Guild commands deployed');
+        logger.info({ body: this.commandData }, 'Guild commands deployed');
       } else {
         await this.rest.put(
-          Routes.applicationCommands(this.config.clientId),
-          { body: this.commandData }
-        );
-        logger.info('Global commands deployed');
+          Routes.applicationCommands(this.config.clientId));
+        logger.info({ error }, 'Global commands deployed');
       }
     } catch (error) {
-      logger.error('Failed to deploy commands', { error });
+      logger.error({}, 'Failed to deploy commands');
       throw new DiscordError('Failed to deploy commands', 500, 'Command deployment failed');
     }
   }
@@ -280,17 +278,17 @@ export class DiscordClient extends EventEmitter {
     // Check if already connected
     const existing = this.voiceHandler.getConnection(guildId);
     if (existing) {
-      logger.warn('Already connected to voice channel in guild', { guildId });
+      logger.warn({ guildId }, 'Already connected to voice channel in guild');
       return existing;
     }
 
-    logger.info('Joining voice channel', { guildId, channelId });
+    logger.info({ guildId, channelId }, 'Joining voice channel');
 
     try {
       const connection = await this.voiceHandler.joinChannel(guildId, channel);
       return connection;
     } catch (error) {
-      logger.error('Failed to join voice channel', { error, guildId, channelId });
+      logger.error({ error, guildId, channelId }, 'Failed to join voice channel');
       throw new BridgeError(`Failed to join voice channel: ${error instanceof Error ? error.message : 'Unknown error'}`, 'VOICE_JOIN_FAILED', 500);
     }
   }
@@ -348,7 +346,7 @@ export class DiscordClient extends EventEmitter {
       activities: [{ ...activity }],
       status: 'online',
     });
-    logger.debug('Updated presence', { activity });
+    logger.debug({ activity }, 'Updated presence');
   }
 
   async clearPresence(): Promise<void> {
@@ -419,15 +417,15 @@ export class DiscordClient extends EventEmitter {
       });
 
       this.richPresenceEnabled = true;
-      logger.debug('Rich Presence updated', {
+      logger.debug({
         tsConnectedUsers: this.tsConnectedUsers,
         dcConnectedUsers: this.dcConnectedUsers,
         tsChannelsActive: this.tsChannelsActive,
         tsConnected,
         dcConnected,
-      });
+      }, 'Rich Presence updated');
     } catch (error) {
-      logger.error('Failed to update Rich Presence', { error });
+      logger.error({ error }, 'Failed to update Rich Presence');
     }
   }
 
@@ -460,7 +458,7 @@ export class DiscordClient extends EventEmitter {
   addReactionRoleMapping(mapping: ReactionRoleMapping): void {
     const key = `${mapping.channelId}:${mapping.messageId}:${mapping.emoji}`;
     this.reactionRoleMappings.set(key, mapping);
-    logger.debug('Added reaction role mapping', { key, mapping });
+    logger.debug({ key, mapping }, 'Added reaction role mapping');
   }
 
   /**
@@ -470,7 +468,7 @@ export class DiscordClient extends EventEmitter {
     const key = `${channelId}:${messageId}:${emoji}`;
     const deleted = this.reactionRoleMappings.delete(key);
     if (deleted) {
-      logger.debug('Removed reaction role mapping', { key });
+      logger.debug({ key }, 'Removed reaction role mapping');
     }
     return deleted;
   }
@@ -556,14 +554,14 @@ export class DiscordClient extends EventEmitter {
         channelId: reaction.message.channelId,
       });
 
-      logger.info('Reaction role added', {
+      logger.info({
         userId: user.id,
         emoji: reaction.emoji.name || reaction.emoji.id,
         tsGroupName: mapping.tsGroupName,
         tsUniqueId: userLink.tsUniqueId,
-      });
+      }, 'Reaction role added');
     } catch (error) {
-      logger.error('Error handling reaction role add', { error });
+      logger.error({ error }, 'Error handling reaction role add');
     }
   }
 
@@ -615,14 +613,14 @@ export class DiscordClient extends EventEmitter {
         channelId: reaction.message.channelId,
       });
 
-      logger.info('Reaction role removed', {
+      logger.info({
         userId: user.id,
         emoji: reaction.emoji.name || reaction.emoji.id,
         tsGroupName: mapping.tsGroupName,
         tsUniqueId: userLink.tsUniqueId,
-      });
+      }, 'Reaction role removed');
     } catch (error) {
-      logger.error('Error handling reaction role remove', { error });
+      logger.error({ error }, 'Error handling reaction role remove');
     }
   }
 
@@ -696,38 +694,38 @@ export class DiscordClient extends EventEmitter {
   private setupEventHandlers(): void {
     // Ready event
     this.client.once(Events.ClientReady, async () => {
-      logger.info('Discord client ready', {
+      logger.info({
         user: this.client.user?.tag,
         guilds: this.client.guilds.cache.size,
         users: this.client.users.cache.size,
-      });
+      }, 'Discord client ready');
 
       // Verify guild
       const guild = this.getGuild();
       if (!guild) {
-        logger.error('Configured guild not found', { guildId: this.config.guildId });
+        logger.error({ guildId: this.config.guildId }, 'Configured guild not found');
         this.state = 'error';
         return;
       }
 
-      logger.info('Guild found', { name: guild.name, id: guild.id, members: guild.memberCount });
+      logger.info({ name: guild.name, id: guild.id, members: guild.memberCount }, 'Guild found');
 
       // Deploy commands
       try {
         await this.deployCommands(true);
       } catch (error) {
-        logger.error('Failed to deploy commands on ready', { error });
+        logger.error({ error }, 'Failed to deploy commands on ready');
       }
 
       this.reconnectAttempts = 0;
       this.state = 'connected';
       this.emit('ready');
-      logger.info('Discord client initialization complete');
+      logger.info({}, 'Discord client initialization complete');
     });
 
     // Disconnect
     this.client.on(Events.ClientDisconnect, ({ code, reason }) => {
-      logger.warn('Discord disconnected', { code, reason });
+      logger.warn({ code, reason }, 'Discord disconnected');
       this.state = 'disconnected';
       this.emit('disconnect', code, reason);
 
@@ -738,18 +736,18 @@ export class DiscordClient extends EventEmitter {
 
     // Error
     this.client.on(Events.Error, (error) => {
-      logger.error('Discord client error', { error: error.message });
+      logger.error({ error: error.message }, 'Discord client error');
       this.emit('error', error);
     });
 
     // Warn
     this.client.on(Events.Warn, (warning) => {
-      logger.warn('Discord warning', { warning });
+      logger.warn({ warning }, 'Discord warning');
     });
 
     // Debug
     this.client.on(Events.Debug, (info) => {
-      logger.debug('Discord debug', { info });
+      logger.debug({ info }, 'Discord debug');
     });
 
     // =======================================================================
@@ -761,7 +759,7 @@ export class DiscordClient extends EventEmitter {
 
       const command = this.commands[interaction.commandName];
       if (!command) {
-        logger.warn('Unknown command', { command: interaction.commandName });
+        logger.warn({ command: interaction.commandName }, 'Unknown command');
         return;
       }
 
@@ -774,7 +772,7 @@ export class DiscordClient extends EventEmitter {
           await command.execute(interaction);
         }
       } catch (error) {
-        logger.error('Command execution error', { command: interaction.commandName, error });
+        logger.error({ command: interaction.commandName, error }, 'Command execution error');
 
         const errorMessage = 'An error occurred while executing this command.';
         if (interaction.replied || interaction.deferred) {

@@ -107,16 +107,16 @@ export class TS3QueryClient extends EventEmitter {
 
   async connect(): Promise<void> {
     if (this.state === 'connecting' || this.state === 'connected') {
-      logger.warn('Already connecting or connected');
+      logger.warn({
+      host: this.config.host,
+      port: this.config.queryPort,
+    }, 'Already connecting or connected');
       return;
     }
 
     this.isShuttingDown = false;
     this.setState('connecting');
-    logger.info('Connecting to TeamSpeak 3 ServerQuery', {
-      host: this.config.host,
-      port: this.config.queryPort,
-    });
+    logger.info({}, 'Connecting to TeamSpeak 3 ServerQuery');
 
     return new Promise((resolve, reject) => {
       this.socket = createConnection(
@@ -194,7 +194,7 @@ export class TS3QueryClient extends EventEmitter {
 
     this.clearCommandQueue(new Error('Disconnected'));
     this.setState('disconnected');
-    logger.info('Disconnected from TeamSpeak 3 ServerQuery');
+    logger.info({}, 'Disconnected from TeamSpeak 3 ServerQuery');
   }
 
   async reconnect(): Promise<void> {
@@ -216,10 +216,10 @@ export class TS3QueryClient extends EventEmitter {
     }
 
     this.setState('reconnecting');
-    logger.info('Reconnecting...', {
+    logger.info({
       attempt: this.status.reconnectAttempts,
       maxAttempts: this.config.maxReconnectAttempts,
-    });
+    }, 'Reconnecting...');
 
     tsEventEmitter.emit('connection:reconnecting', this.status.reconnectAttempts, this.config.maxReconnectAttempts);
 
@@ -227,7 +227,7 @@ export class TS3QueryClient extends EventEmitter {
       try {
         await this.connect();
       } catch (error) {
-        logger.error('Reconnection failed', { error });
+        logger.error({ error }, 'Reconnection failed');
       }
     }, this.config.reconnectInterval);
   }
@@ -244,7 +244,7 @@ export class TS3QueryClient extends EventEmitter {
     const fullCommand = buildCommand(command, params);
     const id = ++this.commandId;
 
-    logger.debug('Sending command', { command: fullCommand, id });
+    logger.debug({ command: fullCommand, id }, 'Sending command');
 
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
@@ -273,7 +273,7 @@ export class TS3QueryClient extends EventEmitter {
 
     const id = ++this.commandId;
 
-    logger.debug('Sending raw command', { command, id });
+    logger.debug({ command, id }, 'Sending raw command');
 
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
@@ -313,13 +313,13 @@ export class TS3QueryClient extends EventEmitter {
       );
     }
 
-    logger.info('Logged in successfully');
+    logger.info({
+      sid: this.config.serverId,
+    }, 'Logged in successfully');
   }
 
   async useServer(): Promise<void> {
-    const response = await this.sendCommand('use', {
-      sid: this.config.serverId,
-    });
+    const response = await this.sendCommand('use');
 
     if (response.error.id !== 0) {
       throw new TeamSpeakQueryError(
@@ -331,7 +331,7 @@ export class TS3QueryClient extends EventEmitter {
       );
     }
 
-    logger.info('Selected virtual server', { serverId: this.config.serverId });
+    logger.info({ serverId: this.config.serverId }, 'Selected virtual server');
   }
 
   async registerEvents(): Promise<void> {
@@ -349,18 +349,18 @@ export class TS3QueryClient extends EventEmitter {
       );
     }
 
-    logger.info('Registered for server events');
+    logger.info({
+      client_nickname: this.config.nickname,
+    }, 'Registered for server events');
   }
 
   async setClientNickname(): Promise<void> {
-    const response = await this.sendCommand('clientupdate', {
-      client_nickname: this.config.nickname,
-    });
+    const response = await this.sendCommand('clientupdate');
 
     if (response.error.id !== 0) {
-      logger.warn('Failed to set client nickname', { error: response.error.msg });
+      logger.warn({ error: response.error.msg }, 'Failed to set client nickname');
     } else {
-      logger.info('Set client nickname', { nickname: this.config.nickname });
+      logger.info({ nickname: this.config.nickname }, 'Set client nickname');
     }
   }
 
@@ -823,12 +823,12 @@ export class TS3QueryClient extends EventEmitter {
   // ========================================================================
 
   private onSocketConnect(): void {
-    logger.debug('Socket connected');
+    logger.debug({}, 'Socket connected');
     this.buffer = '';
   }
 
   private onSocketError(error: Error, reject?: (error: Error) => void): void {
-    logger.error('Socket error', { error: error.message });
+    logger.error({ error: error.message }, 'Socket error');
 
     if (this.state === 'connecting' && reject) {
       reject(new ConnectionError(
@@ -844,7 +844,7 @@ export class TS3QueryClient extends EventEmitter {
   }
 
   private onSocketClose(hadError: boolean): void {
-    logger.debug('Socket closed', { hadError });
+    logger.debug({ hadError }, 'Socket closed');
 
     this.clearTimers();
 
@@ -996,7 +996,7 @@ export class TS3QueryClient extends EventEmitter {
       this.status.lastDisconnected = new Date();
     }
 
-    logger.debug('State changed', { from: oldState, to: state });
+    logger.debug({ from: oldState, to: state }, 'State changed');
     tsEventEmitter.emit('connection:state', state, this.getStatus());
 
     if (state === 'connected') {
@@ -1053,9 +1053,9 @@ export class TS3QueryClient extends EventEmitter {
       }
 
       this.setState('connected');
-      logger.info('TeamSpeak 3 Query initialization complete');
+      logger.info({ error }, 'TeamSpeak 3 Query initialization complete');
     } catch (error) {
-      logger.error('Initialization failed', { error });
+      logger.error({}, 'Initialization failed');
       throw error;
     }
   }
@@ -1063,16 +1063,16 @@ export class TS3QueryClient extends EventEmitter {
   // Override connect to complete initialization
   async connect(): Promise<void> {
     if (this.state === 'connecting' || this.state === 'connected') {
-      logger.warn('Already connecting or connected');
+      logger.warn({
+      host: this.config.host,
+      port: this.config.queryPort,
+    }, 'Already connecting or connected');
       return;
     }
 
     this.isShuttingDown = false;
     this.setState('connecting');
-    logger.info('Connecting to TeamSpeak 3 ServerQuery', {
-      host: this.config.host,
-      port: this.config.queryPort,
-    });
+    logger.info({}, 'Connecting to TeamSpeak 3 ServerQuery');
 
     return new Promise((resolve, reject) => {
       this.socket = createConnection(

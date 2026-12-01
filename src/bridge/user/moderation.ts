@@ -40,7 +40,7 @@ export class ModerationSyncManager extends EventEmitter<ModerationSyncManagerEve
   }
 
   async initialize(tsClient: any, discordClient: any): Promise<void> {
-    logger.info('Initializing Moderation Sync Manager...');
+    logger.info({}, 'Initializing Moderation Sync Manager...');
     logger.info('Moderation Sync Manager initialized');
   }
 
@@ -69,12 +69,12 @@ export class ModerationSyncManager extends EventEmitter<ModerationSyncManagerEve
     this.moderationLog.push(action);
     this.emit('moderation:ban', 'both', link.discordId, reason);
 
-    logger.warn('User banned on both platforms', {
+    logger.warn({
       tsUniqueId: link.tsUniqueId,
       discordId: link.discordId,
       reason,
       moderatorId,
-    });
+    }, 'User banned on both platforms');
   }
 
   /**
@@ -102,12 +102,12 @@ export class ModerationSyncManager extends EventEmitter<ModerationSyncManagerEve
     this.moderationLog.push(action);
     this.emit('moderation:kick', 'both', link.discordId, reason);
 
-    logger.warn('User kicked on both platforms', {
+    logger.warn({
       tsUniqueId: link.tsUniqueId,
       discordId: link.discordId,
       reason,
       moderatorId,
-    });
+    }, 'User kicked on both platforms');
   }
 
   /**
@@ -135,11 +135,11 @@ export class ModerationSyncManager extends EventEmitter<ModerationSyncManagerEve
     this.moderationLog.push(action);
     this.emit('moderation:unban', 'both', link.discordId);
 
-    logger.info('User unbanned on both platforms', {
+    logger.info({
       tsUniqueId: link.tsUniqueId,
       discordId: link.discordId,
       moderatorId,
-    });
+    }, 'User unbanned on both platforms');
   }
 
   /**
@@ -148,9 +148,9 @@ export class ModerationSyncManager extends EventEmitter<ModerationSyncManagerEve
   private async banOnTS(tsUniqueId: string, reason: string): Promise<void> {
     try {
       // await tsClient.banClient(tsUniqueId, reason);
-      logger.debug('TS ban executed (stub)', { tsUniqueId, reason });
+      logger.debug({ tsUniqueId, reason }, 'TS ban executed (stub)');
     } catch (error) {
-      logger.error('Failed to ban on TeamSpeak', { error: String(error) });
+      logger.error({ error: String(error) }, 'Failed to ban on TeamSpeak');
     }
   }
 
@@ -162,9 +162,9 @@ export class ModerationSyncManager extends EventEmitter<ModerationSyncManagerEve
       // const guild = discordClient.guilds.cache.get(config.discord.guildId);
       // const member = await guild.members.fetch(discordId);
       // await member.ban({ reason });
-      logger.debug('Discord ban executed (stub)', { discordId: '***', reason });
+      logger.debug({ discordId: '***', reason }, 'Discord ban executed (stub)');
     } catch (error) {
-      logger.error('Failed to ban on Discord', { error: String(error) });
+      logger.error({ error: String(error) }, 'Failed to ban on Discord');
     }
   }
 
@@ -174,9 +174,9 @@ export class ModerationSyncManager extends EventEmitter<ModerationSyncManagerEve
   private async kickOnTS(tsUniqueId: string, reason: string): Promise<void> {
     try {
       // await tsClient.kickClient(tsUniqueId, reason);
-      logger.debug('TS kick executed (stub)', { tsUniqueId: '***', reason });
+      logger.debug({ tsUniqueId: '***', reason }, 'TS kick executed (stub)');
     } catch (error) {
-      logger.error('Failed to kick on TeamSpeak', { error: String(error) });
+      logger.error({ error: String(error) }, 'Failed to kick on TeamSpeak');
     }
   }
 
@@ -188,9 +188,9 @@ export class ModerationSyncManager extends EventEmitter<ModerationSyncManagerEve
       // const guild = discordClient.guilds.cache.get(config.discord.guildId);
       // const member = await guild.members.fetch(discordId);
       // await member.kick(reason);
-      logger.debug('Discord kick executed (stub)', { discordId: '***', reason });
+      logger.debug({ discordId: '***', reason }, 'Discord kick executed (stub)');
     } catch (error) {
-      logger.error('Failed to kick on Discord', { error: String(error) });
+      logger.error({ error: String(error) }, 'Failed to kick on Discord');
     }
   }
 
@@ -200,9 +200,9 @@ export class ModerationSyncManager extends EventEmitter<ModerationSyncManagerEve
   private async unbanOnTS(tsUniqueId: string): Promise<void> {
     try {
       // await tsClient.unbanClient(tsUniqueId);
-      logger.debug('TS unban executed (stub)', { tsUniqueId });
+      logger.debug({ tsUniqueId }, 'TS unban executed (stub)');
     } catch (error) {
-      logger.error('Failed to unban on TeamSpeak', { error: String(error) });
+      logger.error({ error: String(error) }, 'Failed to unban on TeamSpeak');
     }
   }
 
@@ -213,9 +213,9 @@ export class ModerationSyncManager extends EventEmitter<ModerationSyncManagerEve
     try {
       // const guild = discordClient.guilds.cache.get(config.discord.guildId);
       // await guild.members.unban(discordId);
-      logger.debug('Discord unban executed (stub)', { discordId: '***' });
+      logger.debug({ discordId: '***' }, 'Discord unban executed (stub)');
     } catch (error) {
-      logger.error('Failed to unban on Discord', { error: String(error) });
+      logger.error({ error: String(error) }, 'Failed to unban on Discord');
     }
   }
 
@@ -249,7 +249,7 @@ export class ModerationSyncManager extends EventEmitter<ModerationSyncManagerEve
     // else if (action === 'kick') await this.kickUser(link, reason, moderatorId);
     // else if (action === 'unban') await this.unbanUser(link, moderatorId);
 
-    logger.debug('TS moderation action received', { tsUniqueId, action, reason });
+    logger.debug({ tsUniqueId, action, reason }, 'TS moderation action received');
   }
 
   /**
@@ -264,7 +264,7 @@ export class ModerationSyncManager extends EventEmitter<ModerationSyncManagerEve
     // else if (action === 'kick') await this.kickUser(link, reason, moderatorId);
     // else if (action === 'unban') await this.unbanUser(link, moderatorId);
 
-    logger.debug('Discord moderation action received', { discordId, action, reason });
+    logger.debug({ discordId, action, reason }, 'Discord moderation action received');
   }
 
   private findLinkByTS(tsUniqueId: string): { tsUniqueId: string; discordId: string } | undefined {

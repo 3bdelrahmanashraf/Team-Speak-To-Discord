@@ -212,14 +212,14 @@ async function setupConfiguration(): Promise<void> {
   console.log();
 
   // Discord Configuration
-  printInfo('${colorize('Discord Bot Configuration', 'magenta')}');
+  printInfo(`${colorize('Discord Bot Configuration', 'magenta')}`);
   const discordToken = await promptSecret('Discord Bot Token');
   const discordClientId = await promptInput('Discord Client ID');
   const discordGuildId = await promptInput('Discord Guild (Server) ID');
 
   // TeamSpeak Configuration
   console.log();
-  printInfo('${colorize('TeamSpeak Server Configuration', 'magenta')}');
+  printInfo(`${colorize('TeamSpeak Server Configuration', 'magenta')}`);
   const tsHost = await promptInput('TeamSpeak Host/IP');
   const tsQueryPort = await promptInput('TeamSpeak Query Port', '10011');
   const tsUsername = await promptInput('TeamSpeak Query Username', 'serveradmin');
@@ -228,13 +228,13 @@ async function setupConfiguration(): Promise<void> {
 
   // Audio Configuration
   console.log();
-  printInfo('${colorize('Audio Configuration', 'magenta')}');
+  printInfo(`${colorize('Audio Configuration', 'magenta')}`);
   const audioQuality = await selectOption('Audio Quality:', ['low (24kbps)', 'medium (48kbps)', 'high (64kbps)', 'ultra (128kbps)']);
   const qualityMap = { 'low (24kbps)': 'low', 'medium (48kbps)': 'medium', 'high (64kbps)': 'high', 'ultra (128kbps)': 'ultra' };
 
   // Database Configuration
   console.log();
-  printInfo('${colorize('Database Configuration', 'magenta')}');
+  printInfo(`${colorize('Database Configuration', 'magenta')}`);
   const useDocker = await promptConfirm('Use Docker for PostgreSQL and Redis?', true);
   let databaseUrl = 'postgresql://bridge:password@localhost:5432/teamspeak_discord_bridge';
   let redisUrl = 'redis://localhost:6379';
@@ -254,7 +254,7 @@ async function setupConfiguration(): Promise<void> {
 
   // Web Dashboard
   console.log();
-  printInfo('${colorize('Web Dashboard Configuration', 'magenta')}');
+  printInfo(`${colorize('Web Dashboard Configuration', 'magenta')}`);
   const dashboardEnabled = await promptConfirm('Enable Web Dashboard?', true);
   const dashboardPort = dashboardEnabled ? await promptInput('Dashboard Port', '3000') : '3000';
 

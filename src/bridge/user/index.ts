@@ -100,7 +100,7 @@ export class UserManager extends EventEmitter<UserManagerEvents> {
    * Initialize all sub-managers
    */
   async initialize(tsClient: any, discordClient: any): Promise<void> {
-    logger.info('Initializing User Manager...');
+    logger.info({}, 'Initializing User Manager...');
 
     await this.userLinkManager.initialize(tsClient, discordClient);
     await this.roleMappingManager.initialize(tsClient, discordClient);
@@ -110,7 +110,7 @@ export class UserManager extends EventEmitter<UserManagerEvents> {
     await this.presenceSyncManager.initialize(tsClient, discordClient);
     await this.moderationSyncManager.initialize(tsClient, discordClient);
 
-    logger.info('User Manager initialized successfully');
+    logger.info({}, 'User Manager initialized successfully');
   }
 
   /**

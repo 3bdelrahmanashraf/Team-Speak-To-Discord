@@ -17,6 +17,20 @@ export type OpusApplication = 'voip' | 'audio' | 'restricted-lowdelay';
 
 export type BridgeState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'error';
 
+export interface DiscordMessage {
+  id: string;
+  content: string;
+  authorId: string;
+  channelId: string;
+  guildId: string | null;
+  timestamp: Date;
+  editedTimestamp: Date | null;
+  embeds: unknown[];
+  attachments: unknown[];
+  mentions: { users: string[]; roles: string[] };
+  referencedMessage: { id: string } | null;
+}
+
 // ============================================================================
 // Discord Types
 // ============================================================================

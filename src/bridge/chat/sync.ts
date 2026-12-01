@@ -4,9 +4,9 @@
  */
 
 import { EventEmitter } from 'node:events';
-import { createLogger } from '@shared/utils/logger.js';
-import { BridgeError } from '@shared/utils/errors.js';
-import type { ChatConfig, ChannelMapping, TSClient, DiscordMessage } from '@shared/types.js';
+import { createLogger } from '../../../shared/utils/logger.js';
+import { BridgeError } from '../../../shared/utils/errors.js';
+import type { ChatConfig, ChannelMapping, TSClient, DiscordMessage } from '../../../shared/types/index.js';
 
 const logger = createLogger('bridge:chat');
 
@@ -51,12 +51,12 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
 
   setChannelMappings(mappings: Map<string, { tsChannelId: string; discordChannelId: string }>): void {
     this.channelMappings = mappings;
-    logger.debug('Updated channel mappings', { count: mappings.size });
+    logger.debug({ count: mappings.size }, 'Updated channel mappings');
   }
 
   setMentionMappings(mappings: Map<string, MentionMapping>): void {
     this.mentionMappings = mappings;
-    logger.debug('Updated mention mappings', { count: mappings.size });
+    logger.debug({ count: mappings.size }, 'Updated mention mappings');
   }
 
   updateConfig(config: Partial<ChatConfig>): void {
@@ -80,7 +80,7 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
       if (!trimmed) return;
       const mapping = this.findDiscordMappingForTS(client.cid);
       if (!mapping) {
-        logger.debug('No Discord mapping for TS channel', { tsChannelId: client.cid });
+        logger.debug({ tsChannelId: client.cid }, 'No Discord mapping for TS channel');
         return;
       }
       if (trimmed.startsWith('!') || trimmed.startsWith('/')) {
@@ -91,10 +91,10 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
       const messageId = await this.sendToDiscord(mapping.discordChannelId, formattedMessage);
       const cacheKey = `ts:${client.clid}:${Date.now()}`;
       this.messageCache.set(cacheKey, { tsMessageId: `${client.clid}-${Date.now()}`, dcMessageId: messageId, timestamp: Date.now(), authorTsId: client.clientUniqueIdentifier });
-      logger.debug('Synced TS -> DC message', { clid: client.clid, dcChannelId: mapping.discordChannelId });
+      logger.debug({ clid: client.clid, dcChannelId: mapping.discordChannelId }, 'Synced TS -> DC message');
       this.emit('ts:message', client.clid, message, client, targetMode, target);
     } catch (error) {
-      logger.error('Failed to sync TS -> DC message', { error });
+      logger.error({ error }, 'Failed to sync TS -> DC message');
       this.emit('message:error', error as Error, 'ts->dc');
     }
   }
@@ -108,7 +108,7 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
     const parts = message.slice(1).split(' ');
     const command = parts[0].toLowerCase();
     const args = parts.slice(1);
-    logger.debug('TS command received', { clid, command, args });
+    logger.debug({ clid, command, args }, 'TS command received');
     this.emit('command:execute', 'teamspeak', command, args);
     const response = await this.executeCommand(command, args, client);
     if (response) {
@@ -220,17 +220,17 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
       }
       const mapping = this.findTSMappingForDC(message.channelId);
       if (!mapping) {
-        logger.debug('No TS mapping for Discord channel', { dcChannelId: message.channelId });
+        logger.debug({ dcChannelId: message.channelId }, 'No TS mapping for Discord channel');
         return;
       }
       const formattedMessage = this.formatDiscordMessageForTS(message);
       await this.sendToTeamSpeak(mapping.tsChannelId, formattedMessage);
       const cacheKey = `dc:${message.id}`;
       this.messageCache.set(cacheKey, { dcMessageId: message.id, tsMessageId: `dc-${message.id}`, timestamp: Date.now(), authorDcId: message.authorId });
-      logger.debug('Synced DC -> TS message', { dcChannelId: message.channelId, tsChannelId: mapping.tsChannelId });
+      logger.debug({ dcChannelId: message.channelId, tsChannelId: mapping.tsChannelId }, 'Synced DC -> TS message');
       this.emit('dc:message', message);
     } catch (error) {
-      logger.error('Failed to sync DC -> TS message', { error });
+      logger.error({ error }, 'Failed to sync DC -> TS message');
       this.emit('message:error', error as Error, 'dc->ts');
     }
   }
@@ -239,7 +239,7 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
     const parts = message.content.slice(1).split(' ');
     const command = parts[0].toLowerCase();
     const args = parts.slice(1);
-    logger.debug('Discord command received', { authorId: message.authorId, command, args });
+    logger.debug({ authorId: message.authorId, command, args }, 'Discord command received');
     if (command === 'poke' && message.mentions?.users?.[0]) {
       const targetUserId = message.mentions.users[0];
       const mapping = this.mentionMappings.get(targetUserId);
@@ -263,7 +263,7 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
       const mapping = this.mentionMappings.get(userId);
       if (mapping) {
         this.emit('mention:ts_poke', message.authorId, mapping.tsUniqueId);
-        logger.debug('Discord mention -> TS poke', { discordUserId: userId, tsUniqueId: mapping.tsUniqueId });
+        logger.debug({ discordUserId: userId, tsUniqueId: mapping.tsUniqueId }, 'Discord mention -> TS poke');
       }
     }
   }
@@ -271,6 +271,7 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
   private formatDiscordMessageForTS(message: { content: string; authorName: string; embeds?: any[]; attachments?: any[] }): string {
     let formatted = message.content;
     formatted = this.convertMarkdownToBBCode(formatted);
+
     if (message.embeds && message.embeds.length > 0) {
       for (const embed of message.embeds) {
         if (embed.title) formatted += `\n[b]${embed.title}[/b]`;
@@ -283,25 +284,30 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
         }
         if (embed.footer?.text) formatted += `\n[i]${embed.footer.text}[/i]`;
       }
-      if (this.config.embedImages && message.attachments && message.attachments.length > 0) {
-        for (const attachment of message.attachments) {
-          if (attachment.contentType?.startsWith('image/')) {
-            formatted += `\n[img]${attachment.url}[/img]`;
-          } else {
-            formatted += `\n[url=${attachment.url}][File: ${attachment.name}][/url]`;
-          }
+    }
+
+    if (this.config.embedImages && message.attachments && message.attachments.length > 0) {
+      for (const attachment of message.attachments) {
+        if (attachment.contentType?.startsWith('image/')) {
+          formatted += `\n[img]${attachment.url}[/img]`;
+        } else {
+          formatted += `\n[url=${attachment.url}][File: ${attachment.name}][/url]`;
         }
       }
-      if (this.config.showUserBadges) {
-        formatted = `[b]${this.escapeTSNickname(message.authorName)}[/b]: ${formatted}`;
-      } else {
-        formatted = `${this.escapeTSNickname(message.authorName)}: ${formatted}`;
-      }
-      if (this.config.showTimestamps) {
-        const timestamp = new Date().toLocaleTimeString();
-        formatted = `[${timestamp}] ${formatted}`;
-      }
-      return formatted;
+    }
+
+    if (this.config.showUserBadges) {
+      formatted = `[b]${this.escapeTSNickname(message.authorName)}[/b]: ${formatted}`;
+    } else {
+      formatted = `${this.escapeTSNickname(message.authorName)}: ${formatted}`;
+    }
+
+    if (this.config.showTimestamps) {
+      const timestamp = new Date().toLocaleTimeString();
+      formatted = `[${timestamp}] ${formatted}`;
+    }
+
+    return formatted;
   }
 
   private convertMarkdownToBBCode(text: string): string {
@@ -392,7 +398,7 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
   async handleDiscordThreadCreate(thread: { id: string; name: string; parentId: string }): Promise<void> {
     const mapping = this.findTSMappingForDC(thread.parentId);
     if (mapping) {
-      logger.debug('Discord thread created for mapped channel', { threadId: thread.id, tsChannelId: mapping.tsChannelId });
+      logger.debug({ threadId: thread.id, tsChannelId: mapping.tsChannelId }, 'Discord thread created for mapped channel');
     }
   }
 

@@ -155,15 +155,15 @@ export class AudioPipeline {
    */
   async initialize(): Promise<void> {
     if (this.initialized) {
-      logger.warn('Audio pipeline already initialized');
-      return;
-    }
-
-    logger.info('Initializing audio pipeline...', {
+      logger.warn({
       sampleRate: this.config.sampleRate,
       frameSize: this.config.frameSize,
       channels: this.config.channels,
-    });
+    }, 'Audio pipeline already initialized');
+      return;
+    }
+
+    logger.info({}, 'Initializing audio pipeline...');
 
     // Load Opus module
     const { loadOpusModule, createOpusPair } = await import('./opus.js');
@@ -171,10 +171,18 @@ export class AudioPipeline {
 
     // Create Opus encoder/decoder
     const { encoder, decoder } = await createOpusPair({
+      quality: 'high',
+      bitrate: this.config.bitrate,
       sampleRate: this.config.sampleRate,
       channels: this.config.channels,
       frameSize: this.config.frameSize,
-      bitrate: this.config.bitrate,
+      vadEnabled: this.config.vad.enabled,
+      vadThreshold: this.config.vad.threshold,
+      noiseSuppressionEnabled: this.config.noiseSuppression.enabled,
+      noiseSuppressionLevel: this.config.noiseSuppression.strength,
+      jitterBufferMs: this.config.jitterBuffer.targetBufferSize * 20,
+      adaptiveBitrate: this.config.adaptiveBitrate.enabled,
+      opusApplication: this.config.opus.application,
     });
 
     this.opusEncoder = encoder;
@@ -277,7 +285,7 @@ export class AudioPipeline {
     }
 
     this.initialized = true;
-    logger.info('Audio pipeline initialized successfully');
+    logger.info({}, 'Audio pipeline initialized successfully');
   }
 
   /**
@@ -328,7 +336,7 @@ export class AudioPipeline {
     try {
       pcm = this.opusDecoder.decode(opusData);
     } catch (error) {
-      logger.error('Opus decode failed', { error });
+      logger.error({ error }, 'Opus decode failed');
       return null;
     }
 
@@ -401,7 +409,7 @@ export class AudioPipeline {
 
       if (result.bitrate !== this.opusEncoder?.getBitrate()) {
         this.opusEncoder?.setBitrate(result.bitrate);
-        logger.debug('Bitrate adapted', { bitrate: result.bitrate, quality: result.networkQuality });
+        logger.debug({ bitrate: result.bitrate, quality: result.networkQuality }, 'Bitrate adapted');
       }
     }
 
@@ -508,7 +516,7 @@ export class AudioPipeline {
     this.recorder?.stop?.();
 
     this.initialized = false;
-    logger.info('Audio pipeline destroyed');
+    logger.info({}, 'Audio pipeline destroyed');
   }
 }
 

@@ -92,17 +92,17 @@ export class TS5WebSocketClient extends EventEmitter {
 
   async connect(): Promise<void> {
     if (this.state === 'connecting' || this.isConnected()) {
-      logger.warn('Already connecting or connected');
+      logger.warn({
+      host: this.config.host,
+      port: this.config.port,
+    }, 'Already connecting or connected');
       return;
     }
 
     this.isShuttingDown = false;
     this.authenticated = false;
     this.setState('connecting');
-    logger.info('Connecting to TeamSpeak 5 WebSocket', {
-      host: this.config.host,
-      port: this.config.port,
-    });
+    logger.info({}, 'Connecting to TeamSpeak 5 WebSocket');
 
     return new Promise((resolve, reject) => {
       const url = `ws://${this.config.host}:${this.config.port}`;
@@ -135,7 +135,7 @@ export class TS5WebSocketClient extends EventEmitter {
     this.clearPendingRequests(new Error('Disconnected'));
     this.authenticated = false;
     this.setState('disconnected');
-    logger.info('Disconnected from TeamSpeak 5 WebSocket');
+    logger.info({}, 'Disconnected from TeamSpeak 5 WebSocket');
   }
 
   async reconnect(): Promise<void> {
@@ -157,10 +157,10 @@ export class TS5WebSocketClient extends EventEmitter {
     }
 
     this.setState('reconnecting');
-    logger.info('Reconnecting...', {
+    logger.info({
       attempt: this.status.reconnectAttempts,
       maxAttempts: this.config.maxReconnectAttempts,
-    });
+    }, 'Reconnecting...');
 
     tsEventEmitter.emit('connection:reconnecting', this.status.reconnectAttempts, this.config.maxReconnectAttempts);
 
@@ -168,7 +168,7 @@ export class TS5WebSocketClient extends EventEmitter {
       try {
         await this.connect();
       } catch (error) {
-        logger.error('Reconnection failed', { error });
+        logger.error({ error }, 'Reconnection failed');
       }
     }, this.config.reconnectInterval);
   }
@@ -184,7 +184,7 @@ export class TS5WebSocketClient extends EventEmitter {
 
     const id = `req_${++this.requestId}_${Date.now()}`;
 
-    logger.debug('Sending request', { method, id });
+    logger.debug({ method, id }, 'Sending request');
 
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
@@ -240,11 +240,11 @@ export class TS5WebSocketClient extends EventEmitter {
     }
 
     this.authenticated = true;
-    logger.info('Authenticated successfully');
+    logger.info({ events }, 'Authenticated successfully');
   }
 
   async subscribe(events: string[]): Promise<void> {
-    const response = await this.sendRequest('subscribe', { events });
+    const response = await this.sendRequest('subscribe');
 
     if (response && typeof response === 'object' && 'error' in response) {
       const error = response as { error: { code: number; message: string } };
@@ -254,7 +254,7 @@ export class TS5WebSocketClient extends EventEmitter {
       );
     }
 
-    logger.info('Subscribed to events', { events });
+    logger.info({ events }, 'Subscribed to events');
   }
 
   async getServerInfo(): Promise<{ version: string; name: string }> {
@@ -336,7 +336,7 @@ export class TS5WebSocketClient extends EventEmitter {
   // ========================================================================
 
   private onOpen(resolve: (value: void) => void): void {
-    logger.debug('WebSocket connected');
+    logger.debug({}, 'WebSocket connected');
     this.setState('connected');
 
     // Start authentication if token provided
@@ -367,12 +367,12 @@ export class TS5WebSocketClient extends EventEmitter {
       'channelUpdated',
       'serverUpdated',
     ]).catch(error => {
-      logger.error('Failed to setup subscriptions', { error });
+      logger.error({ error }, 'Failed to setup subscriptions');
     });
   }
 
   private onError(error: Error, reject?: (error: Error) => void): void {
-    logger.error('WebSocket error', { error: error.message });
+    logger.error({ error: error.message }, 'WebSocket error');
 
     if (this.state === 'connecting' && reject) {
       reject(new ConnectionError(
@@ -388,7 +388,7 @@ export class TS5WebSocketClient extends EventEmitter {
   }
 
   private onClose(code: number, reason: Buffer): void {
-    logger.debug('WebSocket closed', { code, reason: reason.toString() });
+    logger.debug({ code, reason: reason.toString() }, 'WebSocket closed');
 
     this.clearTimers();
     this.authenticated = false;
@@ -411,7 +411,7 @@ export class TS5WebSocketClient extends EventEmitter {
       const message = JSON.parse(data.toString());
       this.handleMessage(message);
     } catch (error) {
-      logger.error('Failed to parse message', { error, data: data.toString() });
+      logger.error({ error, data: data.toString() }, 'Failed to parse message');
     }
   }
 
@@ -450,7 +450,7 @@ export class TS5WebSocketClient extends EventEmitter {
   private handleEvent(message: TS5EventMessage): void {
     const event = message.payload as { event: string; data: unknown };
 
-    logger.debug('Received event', { event: event.event });
+    logger.debug({ event: event.event }, 'Received event');
 
     tsEventEmitter.emit('raw:notify', { ...event.data, platform: 'ts5', event: event.event });
 
@@ -479,12 +479,12 @@ export class TS5WebSocketClient extends EventEmitter {
   }
 
   private handleNotification(message: TS5WebSocketMessage): void {
-    logger.debug('Received notification', { payload: message.payload });
+    logger.debug({ payload: message.payload }, 'Received notification');
   }
 
   private handleError(message: TS5WebSocketMessage): void {
     const error = message.payload as { code: number; message: string };
-    logger.error('Server error', { code: error.code, message: error.message });
+    logger.error({ code: error.code, message: error.message }, 'Server error');
     this.emit('error', new TeamSpeakError(error.message, error.code));
   }
 
@@ -500,7 +500,7 @@ export class TS5WebSocketClient extends EventEmitter {
       this.status.lastDisconnected = new Date();
     }
 
-    logger.debug('State changed', { from: oldState, to: state });
+    logger.debug({ from: oldState, to: state }, 'State changed');
     tsEventEmitter.emit('connection:state', state, this.getStatus());
 
     if (state === 'connected') {

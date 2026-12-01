@@ -175,7 +175,7 @@ async function execute(interaction): Promise<void> {
       try {
         await message.react(emoji);
       } catch (error) {
-        logger.warn('Failed to add reaction to message', { error, emoji, messageId });
+        logger.warn({ error, emoji, messageId }, 'Failed to add reaction to message');
       }
 
       embed.setDescription(`✅ **Reaction role added!**`);

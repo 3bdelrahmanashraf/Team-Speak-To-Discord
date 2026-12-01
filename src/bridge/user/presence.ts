@@ -31,7 +31,7 @@ export class PresenceSyncManager extends EventEmitter<PresenceSyncManagerEvents>
   }
 
   async initialize(tsClient: any, discordClient: any): Promise<void> {
-    logger.info('Initializing Presence Sync Manager...');
+    logger.info({}, 'Initializing Presence Sync Manager...');
     logger.info('Presence Sync Manager initialized');
   }
 
@@ -58,12 +58,12 @@ export class PresenceSyncManager extends EventEmitter<PresenceSyncManagerEvents>
 
     this.emit('presence:synced', platform, normalizedStatus);
 
-    logger.debug('Presence synced', {
+    logger.debug({
       platform,
       status: normalizedStatus,
       tsUniqueId: link.tsUniqueId,
       discordId: link.discordId,
-    });
+    }, 'Presence synced');
   }
 
   /**
@@ -78,10 +78,10 @@ export class PresenceSyncManager extends EventEmitter<PresenceSyncManagerEvents>
       // 3. Use a webhook to update a status message
       // 4. Use Discord Rich Presence (requires user OAuth)
 
-      logger.debug('Discord presence update requested (stub)', {
+      logger.debug({
         discordId: link.discordId,
         status,
-      });
+      }, 'Discord presence update requested (stub)');
 
       // Example: Update a status channel
       // const channel = discordClient.channels.cache.get(config.statusChannelId);
@@ -90,7 +90,7 @@ export class PresenceSyncManager extends EventEmitter<PresenceSyncManagerEvents>
       // }
 
     } catch (error) {
-      logger.error('Failed to update Discord presence', { error: String(error) });
+      logger.error({ error: String(error) }, 'Failed to update Discord presence');
     }
   }
 
@@ -107,10 +107,10 @@ export class PresenceSyncManager extends EventEmitter<PresenceSyncManagerEvents>
       // 2. Use client flags for 'dnd' (if supported)
       // 3. Update client description
 
-      logger.debug('TS presence update requested (stub)', {
+      logger.debug({
         tsUniqueId: link.tsUniqueId,
         status,
-      });
+      }, 'TS presence update requested (stub)');
 
       // Example:
       // if (status === 'away') {
@@ -120,7 +120,7 @@ export class PresenceSyncManager extends EventEmitter<PresenceSyncManagerEvents>
       // }
 
     } catch (error) {
-      logger.error('Failed to update TS presence', { error: String(error) });
+      logger.error({ error: String(error) }, 'Failed to update TS presence');
     }
   }
 

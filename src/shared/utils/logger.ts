@@ -63,12 +63,12 @@ export function setLogLevel(level: LogLevel): void {
 
 // Structured logging helpers
 export const log = {
-  trace: (logger: Logger, msg: string, meta?: Record<string, unknown>) => logger.trace(meta, msg),
-  debug: (logger: Logger, msg: string, meta?: Record<string, unknown>) => logger.debug(meta, msg),
-  info: (logger: Logger, msg: string, meta?: Record<string, unknown>) => logger.info(meta, msg),
-  warn: (logger: Logger, msg: string, meta?: Record<string, unknown>) => logger.warn(meta, msg),
-  error: (logger: Logger, msg: string, meta?: Record<string, unknown>) => logger.error(meta, msg),
-  fatal: (logger: Logger, msg: string, meta?: Record<string, unknown>) => logger.fatal(meta, msg),
+  trace: (logger: Logger, msg: string, meta?: Record<string, unknown>) => logger.trace({ ...meta }, msg),
+  debug: (logger: Logger, msg: string, meta?: Record<string, unknown>) => logger.debug({ ...meta }, msg),
+  info: (logger: Logger, msg: string, meta?: Record<string, unknown>) => logger.info({ ...meta }, msg),
+  warn: (logger: Logger, msg: string, meta?: Record<string, unknown>) => logger.warn({ ...meta }, msg),
+  error: (logger: Logger, msg: string, meta?: Record<string, unknown>) => logger.error({ ...meta }, msg),
+  fatal: (logger: Logger, msg: string, meta?: Record<string, unknown>) => logger.fatal({ ...meta }, msg),
 
   // Event logging
   event: (logger: Logger, event: string, meta?: Record<string, unknown>) =>

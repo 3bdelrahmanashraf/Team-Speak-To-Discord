@@ -24,8 +24,8 @@ export class PermissionSyncManager extends EventEmitter<PermissionSyncManagerEve
   }
 
   async initialize(tsClient: any, discordClient: any): Promise<void> {
-    logger.info('Initializing Permission Sync Manager...');
-    logger.info('Permission Sync Manager initialized');
+    logger.info({ tsChannelId: channelMapping.tsChannelId }, 'Initializing Permission Sync Manager...');
+    logger.info({}, 'Permission Sync Manager initialized');
   }
 
   /**
@@ -33,14 +33,14 @@ export class PermissionSyncManager extends EventEmitter<PermissionSyncManagerEve
    */
   async syncChannel(channelMapping: ChannelMapping): Promise<void> {
     if (!channelMapping.syncPermissions) {
-      logger.debug('Permission sync disabled for channel', { tsChannelId: channelMapping.tsChannelId });
+      logger.debug('Permission sync disabled for channel');
       return;
     }
 
-    logger.info('Syncing channel permissions', {
+    logger.info({
       tsChannelId: channelMapping.tsChannelId,
       discordChannelId: channelMapping.discordChannelId,
-    });
+    }, 'Syncing channel permissions');
 
     try {
       // Sync Discord -> TeamSpeak permissions
@@ -50,12 +50,12 @@ export class PermissionSyncManager extends EventEmitter<PermissionSyncManagerEve
       await this.syncTSToDiscord(channelMapping);
 
       this.emit('permission:synced', channelMapping.tsChannelId);
-      logger.debug('Channel permissions synced', { tsChannelId: channelMapping.tsChannelId });
+      logger.debug({ tsChannelId: channelMapping.tsChannelId }, 'Channel permissions synced');
     } catch (error) {
-      logger.error('Failed to sync channel permissions', {
+      logger.error({
         tsChannelId: channelMapping.tsChannelId,
         error: String(error),
-      });
+      }, 'Failed to sync channel permissions');
       throw error;
     }
   }
@@ -64,23 +64,23 @@ export class PermissionSyncManager extends EventEmitter<PermissionSyncManagerEve
    * Sync all channel permissions
    */
   async syncAllChannels(channelMappings: ChannelMapping[]): Promise<void> {
-    logger.info('Syncing all channel permissions', { count: channelMappings.length });
+    logger.info({ count: channelMappings.length }, 'Syncing all channel permissions');
 
     for (const mapping of channelMappings) {
       if (mapping.syncPermissions) {
         try {
           await this.syncChannel(mapping);
         } catch (error) {
-          logger.error('Failed to sync channel permissions', {
+          logger.error({
             tsChannelId: mapping.tsChannelId,
             error: String(error),
-          });
+          }, 'Failed to sync channel permissions');
           // Continue with other channels
         }
       }
     }
 
-    logger.info('All channel permissions synced');
+    logger.info({ discordChannelId: mapping.discordChannelId }, 'All channel permissions synced');
   }
 
   /**
@@ -93,7 +93,7 @@ export class PermissionSyncManager extends EventEmitter<PermissionSyncManagerEve
     // 3. Apply via TeamSpeak client
 
     // Example implementation structure:
-    logger.debug('Syncing Discord -> TS permissions', { discordChannelId: mapping.discordChannelId });
+    logger.debug({}, 'Syncing Discord -> TS permissions');
 
     // const discordChannel = await discordClient.channels.fetch(mapping.discordChannelId);
     // if (!discordChannel || !discordChannel.isTextBased() && !discordChannel.isVoiceBased()) return;
@@ -104,7 +104,7 @@ export class PermissionSyncManager extends EventEmitter<PermissionSyncManagerEve
     //   // Apply TS channel permissions
     // }
 
-    logger.debug('Discord -> TS permission sync completed (stub)');
+    logger.debug({}, 'Discord -> TS permission sync completed (stub)');
   }
 
   /**
@@ -117,7 +117,7 @@ export class PermissionSyncManager extends EventEmitter<PermissionSyncManagerEve
     // 3. Apply via Discord client
 
     // Example implementation structure:
-    logger.debug('Syncing TS -> Discord permissions', { tsChannelId: mapping.tsChannelId });
+    logger.debug({ tsChannelId: mapping.tsChannelId }, 'Syncing TS -> Discord permissions');
 
     // const tsChannel = await tsClient.getChannelInfo(mapping.tsChannelId);
     // const channelGroups = tsChannel.channelGroups || [];
@@ -127,7 +127,7 @@ export class PermissionSyncManager extends EventEmitter<PermissionSyncManagerEve
     //   // Apply Discord permission overwrite
     // }
 
-    logger.debug('TS -> Discord permission sync completed (stub)');
+    logger.debug({}, 'TS -> Discord permission sync completed (stub)');
   }
 
   /**

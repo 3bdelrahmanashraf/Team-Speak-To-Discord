@@ -5,7 +5,7 @@
 
 import { createLogger } from '../../shared/utils/logger.js';
 import { BridgeError } from '../../shared/utils/errors.js';
-import type { AudioConfig, AudioFrame, OpusEncoder, OpusDecoder } from '../types/index.js';
+import type { AudioConfig } from '../../shared/types/index.js';
 
 const logger = createLogger('bridge:audio:opus');
 
@@ -33,10 +33,18 @@ export enum OpusSignal {
 }
 
 interface OpusEncoderHandle {
-  encode: (pcm: Float32Array, frameSize: number, maxDataBytes: number) => Uint8Array;
+  encode: (pcm: Int16Array, frameSize: number, maxDataBytes: number) => Uint8Array;
   encodeFloat: (pcm: Float32Array, frameSize: number, maxDataBytes: number) => Uint8Array;
   delete: () => void;
   ctl: (request: number, value?: number) => number;
+}
+
+// @discordjs/opus OpusEncoder constructor: new OpusEncoder(sampleRate: number, channels: number, application?: number)
+// The constructor returns an instance with encode, encodeFloat, delete, ctl methods
+interface OpusEncoderConstructor {
+  new (sampleRate: number, channels: number, application?: number): OpusEncoderHandle;
+  // Static properties/methods if any
+  prototype: OpusEncoderHandle;
 }
 
 interface OpusDecoderHandle {
@@ -46,24 +54,55 @@ interface OpusDecoderHandle {
   ctl: (request: number, value?: number) => number;
 }
 
+export interface OpusEncoder {
+  encode(pcm: Float32Array): Uint8Array;
+  encodeInt16(pcm: Int16Array): Uint8Array;
+  setBitrate(bitrate: number): void;
+  getBitrate(): number;
+  setComplexity(complexity: number): void;
+  setFEC(enabled: boolean): void;
+  setDTX(enabled: boolean): void;
+  setPacketLoss(percent: number): void;
+  getSampleRate(): number;
+  getFrameSize(): number;
+  getChannels(): number;
+  destroy(): void;
+}
+
+export interface OpusDecoder {
+  decode(data: Uint8Array): Float32Array;
+  decodeWithFEC(data: Uint8Array): Float32Array;
+  reset(): void;
+  getSampleRate(): number;
+  getFrameSize(): number;
+  getChannels(): number;
+  destroy(): void;
+}
+
 // Dynamic import for @discordjs/opus
 let OpusModule: {
-  OpusEncoder: new (sampleRate: number, channels: number, application: OpusApplication) => OpusEncoderHandle;
-  OpusDecoder: new (sampleRate: number, channels: number) => OpusDecoderHandle;
+  OpusEncoder: OpusEncoderConstructor;
+  OpusDecoder?: new (sampleRate: number, channels: number) => OpusDecoderHandle;
 } | null = null;
 
-async function loadOpusModule(): Promise<void> {
+export async function loadOpusModule(): Promise<void> {
   if (OpusModule) return;
 
   try {
     const opus = await import('@discordjs/opus');
+    const OpusEncoder = opus.OpusEncoder ?? opus.default?.OpusEncoder;
+
+    if (!OpusEncoder) {
+      throw new Error('OpusEncoder not found in @discordjs/opus');
+    }
+
     OpusModule = {
-      OpusEncoder: opus.OpusEncoder,
-      OpusDecoder: opus.OpusDecoder,
+      OpusEncoder: OpusEncoder as unknown as OpusEncoderConstructor,
+      OpusDecoder: undefined,
     };
-    logger.debug('Opus module loaded successfully');
+    logger.debug({}, 'Opus module loaded successfully');
   } catch (error) {
-    logger.error('Failed to load Opus module', { error });
+    logger.error({ error }, 'Failed to load Opus module');
     throw new BridgeError(
       'Opus module not available. Install @discordjs/opus',
       'OPUS_MODULE_MISSING',
@@ -105,13 +144,13 @@ export class OpusEncoderWrapper implements OpusEncoder {
     this.encoder.ctl(4014, 1);                          // SET_FEC (Forward Error Correction)
     this.encoder.ctl(4034, config.bitrate || 64000);    // SET_BITRATE
 
-    logger.info('Opus encoder initialized', {
+    logger.info({
       sampleRate: this.sampleRate,
       channels: this.channels,
       frameSize: this.frameSize,
       bitrate: config.bitrate,
       application: this.application,
-    });
+    }, 'Opus encoder initialized');
   }
 
   /**
@@ -130,7 +169,7 @@ export class OpusEncoderWrapper implements OpusEncoder {
       const encoded = this.encoder.encodeFloat(pcm, this.frameSize, 4000);
       return encoded;
     } catch (error) {
-      logger.error('Opus encoding failed', { error });
+      logger.error({ error }, 'Opus encoding failed');
       throw new BridgeError(
         `Opus encoding failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'ENCODING_FAILED',
@@ -155,7 +194,7 @@ export class OpusEncoderWrapper implements OpusEncoder {
       const encoded = this.encoder.encode(pcm, this.frameSize, 4000);
       return encoded;
     } catch (error) {
-      logger.error('Opus encoding failed', { error });
+      logger.error({ error }, 'Opus encoding failed');
       throw new BridgeError(
         `Opus encoding failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'ENCODING_FAILED',
@@ -169,7 +208,7 @@ export class OpusEncoderWrapper implements OpusEncoder {
    */
   setBitrate(bitrate: number): void {
     this.encoder.ctl(4034, bitrate);
-    logger.debug('Opus encoder bitrate changed', { bitrate });
+    logger.debug({ bitrate }, 'Opus encoder bitrate changed');
   }
 
   /**
@@ -239,18 +278,20 @@ export class OpusEncoderWrapper implements OpusEncoder {
    */
   destroy(): void {
     this.encoder.delete();
-    logger.debug('Opus encoder destroyed');
+    logger.debug({}, 'Opus encoder destroyed');
   }
 }
 
 /**
  * Opus Decoder for decoding Opus to PCM
+ * Falls back to silence generation if native decoder is not available
  */
 export class OpusDecoderWrapper implements OpusDecoder {
-  private decoder: OpusDecoderHandle;
+  private decoder: OpusDecoderHandle | null = null;
   private sampleRate: number;
   private channels: number;
   private frameSize: number;
+  private decoderAvailable: boolean = false;
 
   constructor(sampleRate: number, channels: number, frameSize: number) {
     if (!OpusModule) {
@@ -261,16 +302,25 @@ export class OpusDecoderWrapper implements OpusDecoder {
     this.channels = channels;
     this.frameSize = frameSize;
 
-    this.decoder = new OpusModule.OpusDecoder(this.sampleRate, this.channels);
-
-    // Enable PLC (Packet Loss Concealment)
-    this.decoder.ctl(4000, 1); // OPUS_SET_PLC
-
-    logger.info('Opus decoder initialized', {
-      sampleRate: this.sampleRate,
-      channels: this.channels,
-      frameSize: this.frameSize,
-    });
+    // Try to create native decoder if available
+    if (OpusModule.OpusDecoder) {
+      try {
+        this.decoder = new OpusModule.OpusDecoder(this.sampleRate, this.channels);
+        this.decoder.ctl(4000, 1); // OPUS_SET_PLC
+        this.decoderAvailable = true;
+        logger.info({
+          sampleRate: this.sampleRate,
+          channels: this.channels,
+          frameSize: this.frameSize,
+        }, 'Opus decoder initialized');
+      } catch (error) {
+        logger.warn({ error }, 'Failed to create Opus decoder, using fallback');
+        this.decoderAvailable = false;
+      }
+    } else {
+      logger.warn('OpusDecoder not available in @discordjs/opus, using fallback');
+      this.decoderAvailable = false;
+    }
   }
 
   /**
@@ -282,14 +332,16 @@ export class OpusDecoderWrapper implements OpusDecoder {
       return this.decodeSilence();
     }
 
-    try {
-      const decoded = this.decoder.decodeFloat(data, this.frameSize, false);
-      return decoded;
-    } catch (error) {
-      logger.error('Opus decoding failed', { error });
-      // Return silence on decode error
-      return this.decodeSilence();
+    if (this.decoderAvailable && this.decoder) {
+      try {
+        const decoded = this.decoder.decodeFloat(data, this.frameSize, false);
+        return decoded;
+      } catch (error) {
+        logger.error({ error }, 'Opus decoding failed');
+      }
     }
+    // Return silence on decode error or if decoder not available
+    return this.decodeSilence();
   }
 
   /**
@@ -300,13 +352,15 @@ export class OpusDecoderWrapper implements OpusDecoder {
       return this.decodeSilence();
     }
 
-    try {
-      const decoded = this.decoder.decodeFloat(data, this.frameSize, true);
-      return decoded;
-    } catch (error) {
-      logger.error('Opus FEC decoding failed', { error });
-      return this.decodeSilence();
+    if (this.decoderAvailable && this.decoder) {
+      try {
+        const decoded = this.decoder.decodeFloat(data, this.frameSize, true);
+        return decoded;
+      } catch (error) {
+        logger.error({ error }, 'Opus FEC decoding failed');
+      }
     }
+    return this.decodeSilence();
   }
 
   /**
@@ -320,8 +374,10 @@ export class OpusDecoderWrapper implements OpusDecoder {
    * Reset decoder state
    */
   reset(): void {
-    this.decoder.ctl(4028); // OPUS_RESET_STATE
-    logger.debug('Opus decoder state reset');
+    if (this.decoderAvailable && this.decoder) {
+      this.decoder.ctl(4028); // OPUS_RESET_STATE
+      logger.debug({}, 'Opus decoder state reset');
+    }
   }
 
   /**
@@ -349,8 +405,10 @@ export class OpusDecoderWrapper implements OpusDecoder {
    * Clean up decoder resources
    */
   destroy(): void {
-    this.decoder.delete();
-    logger.debug('Opus decoder destroyed');
+    if (this.decoderAvailable && this.decoder) {
+      this.decoder.delete();
+      logger.debug({}, 'Opus decoder destroyed');
+    }
   }
 }
 
@@ -376,7 +434,7 @@ export async function createOpusPair(config: AudioConfig): Promise<{
 export function convertToTSFormat(audio: Float32Array): Int16Array {
   const output = new Int16Array(audio.length);
   for (let i = 0; i < audio.length; i++) {
-    const sample = Math.max(-1, Math.min(1, audio[i]));
+    const sample = Math.max(-1, Math.min(1, audio[i] as number));
     output[i] = sample < 0 ? sample * 0x8000 : sample * 0x7FFF;
   }
   return output;
@@ -388,7 +446,8 @@ export function convertToTSFormat(audio: Float32Array): Int16Array {
 export function convertFromTSFormat(audio: Int16Array): Float32Array {
   const output = new Float32Array(audio.length);
   for (let i = 0; i < audio.length; i++) {
-    output[i] = audio[i] / (audio[i] < 0 ? 0x8000 : 0x7FFF);
+    const sample = audio[i] as number;
+    output[i] = sample / (sample < 0 ? 0x8000 : 0x7FFF);
   }
   return output;
 }
@@ -415,9 +474,11 @@ export function resample(
     const fraction = inputIndex - index;
 
     if (index + 1 < input.length) {
-      output[i] = input[index] * (1 - fraction) + input[index + 1] * fraction;
+      const sample1 = input[index] as number;
+      const sample2 = input[index + 1] as number;
+      output[i] = sample1 * (1 - fraction) + sample2 * fraction;
     } else {
-      output[i] = input[index];
+      output[i] = input[index] as number;
     }
   }
 

@@ -49,7 +49,7 @@ const DEFAULT_CONFIG: MixerConfig = {
  */
 export class AudioMixer {
   private config: MixerConfig;
-  private inputs: Map<string, MixerInput> = new Map();
+  protected inputs: Map<string, MixerInput> = new Map();
   private gainHistory: number[] = [];
   private readonly gainHistorySize: number = 100;
   private currentGain: number = 1.0;
@@ -58,7 +58,7 @@ export class AudioMixer {
 
   constructor(config: Partial<MixerConfig> = {}) {
     this.config = { ...DEFAULT_CONFIG, ...config };
-    logger.info('Audio mixer initialized', this.config);
+    logger.info({ config: this.config }, 'Audio mixer initialized');
   }
 
   /**
@@ -66,7 +66,7 @@ export class AudioMixer {
    */
   addInput(id: string, volume: number = 1.0, pan: number = 0): void {
     if (this.inputs.size >= this.config.maxInputs && !this.inputs.has(id)) {
-      logger.warn('Max inputs reached, cannot add new input', { id, currentInputs: this.inputs.size });
+      logger.warn({ id, currentInputs: this.inputs.size }, 'Max inputs reached, cannot add new input');
       return;
     }
 
@@ -79,7 +79,7 @@ export class AudioMixer {
       lastActivity: Date.now(),
     });
 
-    logger.debug('Mixer input added', { id, totalInputs: this.inputs.size });
+    logger.debug({ id, totalInputs: this.inputs.size }, 'Mixer input added');
   }
 
   /**
@@ -88,7 +88,7 @@ export class AudioMixer {
   removeInput(id: string): boolean {
     const deleted = this.inputs.delete(id);
     if (deleted) {
-      logger.debug('Mixer input removed', { id, remainingInputs: this.inputs.size });
+      logger.debug({ id, remainingInputs: this.inputs.size }, 'Mixer input removed');
     }
     return deleted;
   }
@@ -162,7 +162,7 @@ export class AudioMixer {
     for (const [id, input] of this.inputs) {
       if (now - input.lastActivity > 5000) {
         this.inputs.delete(id);
-        logger.debug('Removed inactive mixer input', { id });
+        logger.debug({ id }, 'Removed inactive mixer input');
       }
     }
 
@@ -170,7 +170,7 @@ export class AudioMixer {
     for (const input of this.inputs.values()) {
       if (input.muted) continue;
 
-      const inputAudio = input.audio;
+      const inputAudio = input.audio!;
       const volume = input.volume;
 
       if (this.config.channels === 2) {
@@ -179,13 +179,19 @@ export class AudioMixer {
         const rightGain = volume * (1 + Math.min(0, input.pan)) * 0.707;
 
         for (let i = 0; i < outputSize; i += 2) {
-          output[i] += inputAudio[i] * leftGain;
-          output[i + 1] += inputAudio[i + 1] * rightGain;
+          const sampleL = inputAudio[i] as number;
+          const sampleR = inputAudio[i + 1] as number;
+          const outL = output[i] as number;
+          const outR = output[i + 1] as number;
+          output[i] = outL + sampleL * leftGain;
+          output[i + 1] = outR + sampleR * rightGain;
         }
       } else {
         // Mono mixing
         for (let i = 0; i < outputSize; i++) {
-          output[i] += inputAudio[i] * volume;
+          const sample = inputAudio[i] as number;
+          const outVal = output[i] as number;
+          output[i] = outVal + sample * volume;
         }
       }
 
@@ -204,9 +210,10 @@ export class AudioMixer {
 
     // Calculate output levels
     for (let i = 0; i < outputSize; i++) {
-      const abs = Math.abs(output[i]);
+      const val = output[i] as number;
+      const abs = Math.abs(val);
       peakLevel = Math.max(peakLevel, abs);
-      rmsSum += output[i] * output[i];
+      rmsSum += val * val;
     }
 
     const rmsLevel = Math.sqrt(rmsSum / outputSize);
@@ -228,7 +235,8 @@ export class AudioMixer {
     // Calculate current RMS
     let rmsSum = 0;
     for (let i = 0; i < output.length; i++) {
-      rmsSum += output[i] * output[i];
+      const val = output[i] as number;
+      rmsSum += val * val;
     }
     const currentRMS = Math.sqrt(rmsSum / output.length);
 
@@ -244,7 +252,8 @@ export class AudioMixer {
 
       // Apply gain
       for (let i = 0; i < output.length; i++) {
-        output[i] *= this.currentGain;
+        const val = output[i] as number;
+        output[i] = val * this.currentGain;
       }
 
       // Track gain history
@@ -260,9 +269,10 @@ export class AudioMixer {
    */
   private applyLimiter(output: Float32Array): void {
     for (let i = 0; i < output.length; i++) {
-      if (output[i] > this.limiterThreshold) {
+      const val = output[i] as number;
+      if (val > this.limiterThreshold) {
         output[i] = this.limiterThreshold;
-      } else if (output[i] < -this.limiterThreshold) {
+      } else if (val < -this.limiterThreshold) {
         output[i] = -this.limiterThreshold;
       }
     }
@@ -300,7 +310,7 @@ export class AudioMixer {
     this.currentGain = 1.0;
     this.gainHistory = [];
     this.frameCount = 0;
-    logger.debug('Audio mixer cleared');
+    logger.debug({}, 'Audio mixer cleared');
   }
 
   /**
@@ -362,10 +372,12 @@ export class VADAwareMixer extends AudioMixer {
     // Temporarily mute inputs beyond maxActiveSpeakers
     const mutedIds: string[] = [];
     for (let i = this.maxActiveSpeakers; i < sortedInputs.length; i++) {
-      const input = this.inputs.get(sortedInputs[i][0]);
+      const entry = sortedInputs[i];
+      if (!entry) continue;
+      const input = this.inputs.get(entry[0])!;
       if (input && !input.muted) {
         input.muted = true;
-        mutedIds.push(sortedInputs[i][0]);
+        mutedIds.push(entry[0]);
       }
     }
 
@@ -442,7 +454,7 @@ export class AudioRouter {
       this.stats.bytesSent += audio.length * 4; // Float32 = 4 bytes
     } catch (error) {
       this.stats.errors++;
-      logger.error('Audio routing error', { error });
+      logger.error({ error }, 'Audio routing error');
     }
   }
 

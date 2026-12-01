@@ -11,7 +11,7 @@ export const DiscordConfigSchema = z.object({
 // TeamSpeak Configuration
 export const TeamSpeakConfigSchema = z.object({
   host: z.string().min(1),
-  queryPort: z.number().int().positive().default(10011),
+  port: z.number().int().positive().default(10011),
   username: z.string().min(1).default('serveradmin'),
   password: z.string().min(1),
   serverId: z.string().min(1).default('1'),
@@ -31,6 +31,7 @@ export const AudioConfigSchema = z.object({
   vadThreshold: z.number().min(0).max(1).default(0.5),
   noiseSuppressionEnabled: z.boolean().default(true),
   noiseSuppressionLevel: z.number().min(0).max(100).default(50),
+  noiseSuppressionMode: z.enum(['auto', 'spectral', 'rnnoise', 'webrtc']).default('auto'),
   jitterBufferMs: z.number().int().nonnegative().default(20),
   adaptiveBitrate: z.boolean().default(true),
 });

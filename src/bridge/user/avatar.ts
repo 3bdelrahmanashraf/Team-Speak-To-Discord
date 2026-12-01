@@ -24,7 +24,7 @@ export class AvatarSyncManager extends EventEmitter<AvatarSyncManagerEvents> {
   }
 
   async initialize(tsClient: any, discordClient: any): Promise<void> {
-    logger.info('Initializing Avatar Sync Manager...');
+    logger.info({}, 'Initializing Avatar Sync Manager...');
     logger.info('Avatar Sync Manager initialized');
   }
 
@@ -46,12 +46,12 @@ export class AvatarSyncManager extends EventEmitter<AvatarSyncManagerEvents> {
       this.emit('avatar:synced', 'teamspeak', avatarUrl);
     }
 
-    logger.info('Avatar sync attempted', {
+    logger.info({
       platform,
       tsUniqueId: link.tsUniqueId,
       discordId: link.discordId,
       avatarUrl,
-    });
+    }, 'Avatar sync attempted');
   }
 
   /**
@@ -66,13 +66,13 @@ export class AvatarSyncManager extends EventEmitter<AvatarSyncManagerEvents> {
       // 2. Store in a database and provide via web dashboard
       // 3. Notify user to update their avatar manually
 
-      logger.debug('TS avatar received', { tsUniqueId: link.tsUniqueId, avatarUrl });
+      logger.debug({ tsUniqueId: link.tsUniqueId, avatarUrl }, 'TS avatar received');
 
       // Could send notification to Discord channel
       // await this.sendAvatarNotification(link.discordId, avatarUrl);
 
     } catch (error) {
-      logger.error('Failed to handle TS avatar', { error: String(error) });
+      logger.error({ error: String(error) }, 'Failed to handle TS avatar');
     }
   }
 
@@ -84,10 +84,10 @@ export class AvatarSyncManager extends EventEmitter<AvatarSyncManagerEvents> {
       // TeamSpeak doesn't have a standard way to set avatars via query
       // Avatars are typically set via the TS client UI
 
-      logger.debug('Discord avatar received', { discordId: link.discordId, avatarUrl });
+      logger.debug({ discordId: link.discordId, avatarUrl }, 'Discord avatar received');
 
     } catch (error) {
-      logger.error('Failed to handle Discord avatar', { error: String(error) });
+      logger.error({ error: String(error) }, 'Failed to handle Discord avatar');
     }
   }
 

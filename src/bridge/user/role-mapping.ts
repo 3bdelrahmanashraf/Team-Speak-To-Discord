@@ -28,7 +28,7 @@ export class RoleMappingManager extends EventEmitter<RoleMappingManagerEvents> {
   }
 
   async initialize(tsClient: any, discordClient: any): Promise<void> {
-    logger.info('Initializing Role Mapping Manager...');
+    logger.info({}, 'Initializing Role Mapping Manager...');
     // Load persisted mappings from database (TODO)
     logger.info('Role Mapping Manager initialized');
   }
@@ -72,11 +72,11 @@ export class RoleMappingManager extends EventEmitter<RoleMappingManagerEvents> {
     this.tsGroupToMapping.set(mapping.tsServerGroupId, mapping.id);
     this.discordRoleToMapping.set(mapping.discordRoleId, mapping.id);
 
-    logger.info('Role mapped', {
+    logger.info({
       mappingId: mapping.id,
       tsGroup: mapping.tsGroupName,
       discordRole: mapping.discordRoleName,
-    });
+    }, 'Role mapped');
 
     this.emit('role:mapped', mapping);
     return mapping;
@@ -92,11 +92,11 @@ export class RoleMappingManager extends EventEmitter<RoleMappingManagerEvents> {
     this.tsGroupToMapping.delete(mapping.tsServerGroupId);
     this.discordRoleToMapping.delete(mapping.discordRoleId);
 
-    logger.info('Role unmapped', {
+    logger.info({
       mappingId,
       tsGroup: mapping.tsGroupName,
       discordRole: mapping.discordRoleName,
-    });
+    }, 'Role unmapped');
 
     this.emit('role:unmapped', mappingId);
     return true;
@@ -111,7 +111,7 @@ export class RoleMappingManager extends EventEmitter<RoleMappingManagerEvents> {
     const updatedMapping = { ...mapping, ...data, updatedAt: new Date() };
     this.mappings.set(mappingId, updatedMapping);
 
-    logger.debug('Role mapping updated', { mappingId });
+    logger.debug({ mappingId }, 'Role mapping updated');
     return updatedMapping;
   }
 
@@ -152,14 +152,14 @@ export class RoleMappingManager extends EventEmitter<RoleMappingManagerEvents> {
           const hasRole = member.roles.cache.has(mapping.discordRoleId);
           if (!hasRole) {
             await member.roles.add(mapping.discordRoleId);
-            logger.debug('Synced TS group to Discord role', {
+            logger.debug({
               discordId: userLink.discordId,
               tsGroup: mapping.tsGroupName,
               discordRole: mapping.discordRoleName,
-            });
+            }, 'Synced TS group to Discord role');
           }
         } catch (error) {
-          logger.error('Failed to sync TS group to Discord role', { error: String(error) });
+          logger.error({ error: String(error) }, 'Failed to sync TS group to Discord role');
         }
       }
     }
@@ -175,13 +175,13 @@ export class RoleMappingManager extends EventEmitter<RoleMappingManagerEvents> {
             // Add TS server group
             try {
               await tsClient.addServerGroup?.(userLink.tsUniqueId, mapping.tsServerGroupId);
-              logger.debug('Synced Discord role to TS group', {
+              logger.debug({
                 tsUniqueId: userLink.tsUniqueId,
                 discordRole: mapping.discordRoleName,
                 tsGroup: mapping.tsGroupName,
-              });
+              }, 'Synced Discord role to TS group');
             } catch (error) {
-              logger.error('Failed to sync Discord role to TS group', { error: String(error) });
+              logger.error({ error: String(error) }, 'Failed to sync Discord role to TS group');
             }
           }
         }

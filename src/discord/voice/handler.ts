@@ -48,11 +48,11 @@ export class DiscordVoiceHandler extends EventEmitter<DiscordVoiceEvents> {
     // Check if already connected
     const existing = this.getConnection(channel.guildId);
     if (existing) {
-      logger.warn('Already connected to voice in guild', { guildId: channel.guildId });
+      logger.warn({ guildId: channel.guildId }, 'Already connected to voice in guild');
       return existing;
     }
 
-    logger.info('Joining voice channel', { guildId: channel.guildId, channelId: channel.id });
+    logger.info({ guildId: channel.guildId, channelId: channel.id }, 'Joining voice channel');
 
     try {
       // @ts-ignore - Using discord.js voice
@@ -78,7 +78,7 @@ export class DiscordVoiceHandler extends EventEmitter<DiscordVoiceEvents> {
 
       // Handle connection events
       connection.on(VoiceConnectionStatus.Ready, () => {
-        logger.info('Voice connection ready', { guildId: channel.guildId });
+        logger.info({ guildId: channel.guildId }, 'Voice connection ready');
         this.emit('connection:state', {
           connected: true,
           channelId: channel.id,
@@ -91,37 +91,37 @@ export class DiscordVoiceHandler extends EventEmitter<DiscordVoiceEvents> {
       });
 
       connection.on(VoiceConnectionStatus.Disconnected, () => {
-        logger.warn('Voice connection disconnected', { guildId: channel.guildId });
+        logger.warn({ guildId: channel.guildId }, 'Voice connection disconnected');
         this.cleanupConnection(channel.guildId);
         this.emit('connection:closed', channel.guildId);
       });
 
       connection.on(VoiceConnectionStatus.Destroyed, () => {
-        logger.info('Voice connection destroyed', { guildId: channel.guildId });
+        logger.info({ guildId: channel.guildId }, 'Voice connection destroyed');
         this.cleanupConnection(channel.guildId);
       });
 
       connection.on(VoiceConnectionStatus.Signalling, () => {
-        logger.debug('Voice connection signalling', { guildId: channel.guildId });
+        logger.debug({ guildId: channel.guildId }, 'Voice connection signalling');
       });
 
       connection.on(VoiceConnectionStatus.Connecting, () => {
-        logger.debug('Voice connection connecting', { guildId: channel.guildId });
+        logger.debug({ guildId: channel.guildId }, 'Voice connection connecting');
       });
 
       connection.on('error', (error: Error) => {
-        logger.error('Voice connection error', { error: error.message, guildId: channel.guildId });
+        logger.error({ error: error.message, guildId: channel.guildId }, 'Voice connection error');
         this.emit('connection:error', error);
       });
 
       // Set up audio receiver for incoming audio
       this.setupAudioReceiver(connection, channel.guildId);
 
-      logger.info('Voice connection established', { guildId: channel.guildId });
+      logger.info({ guildId: channel.guildId }, 'Voice connection established');
       return connection;
 
     } catch (error) {
-      logger.error('Failed to join voice channel', { error });
+      logger.error({ error }, 'Failed to join voice channel');
       throw new BridgeError(`Failed to join voice channel: ${error instanceof Error ? error.message : 'Unknown error'}`, 'VOICE_JOIN_FAILED', 500);
     }
   }
@@ -142,11 +142,11 @@ export class DiscordVoiceHandler extends EventEmitter<DiscordVoiceEvents> {
       });
 
       receiver.speaking.on('end', (userId: string) => {
-        logger.debug('User stopped speaking', { userId, guildId });
+        logger.debug({ userId, guildId }, 'User stopped speaking');
       });
 
     } catch (error) {
-      logger.error('Failed to setup audio receiver', { error, guildId });
+      logger.error({ error, guildId }, 'Failed to setup audio receiver');
     }
   }
 
@@ -181,7 +181,7 @@ export class DiscordVoiceHandler extends EventEmitter<DiscordVoiceEvents> {
     });
 
     audioStream.on('error', (error: Error) => {
-      logger.error('Audio stream error', { error: error.message, userId, guildId });
+      logger.error({ error: error.message, userId, guildId }, 'Audio stream error');
       this.emit('audio:error', error);
     });
   }
@@ -207,13 +207,13 @@ export class DiscordVoiceHandler extends EventEmitter<DiscordVoiceEvents> {
   async sendAudio(guildId: string, audioData: Buffer, userId?: string): Promise<void> {
     const connection = this.connections.get(guildId);
     if (!connection) {
-      logger.warn('No voice connection for guild', { guildId });
+      logger.warn({ guildId }, 'No voice connection for guild');
       return;
     }
 
     // In a full implementation, we'd encode PCM to Opus and send via connection
     // For now, this is a placeholder for the audio transmission pipeline
-    logger.debug('Sending audio to Discord', { guildId, length: audioData.length });
+    logger.debug({ guildId, length: audioData.length }, 'Sending audio to Discord');
 
     // In a full implementation:
     // 1. Decode Opus (from TeamSpeak) to PCM
@@ -231,7 +231,7 @@ export class DiscordVoiceHandler extends EventEmitter<DiscordVoiceEvents> {
       // This requires the connection to be ready and the packet to be properly formatted
       // connection.sendOpusPacket(opusPacket); // This is pseudo-code
     } catch (error) {
-      logger.error('Failed to send Opus packet', { error, guildId });
+      logger.error({ error, guildId }, 'Failed to send Opus packet');
     }
   }
 
@@ -264,7 +264,7 @@ export class DiscordVoiceHandler extends EventEmitter<DiscordVoiceEvents> {
     if (connection) {
       connection.destroy();
       this.cleanupConnection(guildId);
-      logger.info('Left voice channel', { guildId });
+      logger.info({ guildId }, 'Left voice channel');
     }
   }
 
@@ -291,7 +291,7 @@ export class DiscordVoiceHandler extends EventEmitter<DiscordVoiceEvents> {
 
   updateConfig(config: Partial<VoiceConfig>): void {
     this.config = { ...this.config, ...config };
-    logger.debug('Updated voice config', { config: this.config });
+    logger.debug({ config: this.config }, 'Updated voice config');
   }
 
   getConfig(): VoiceConfig {

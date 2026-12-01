@@ -6,7 +6,7 @@
 import { EventEmitter } from 'node:events';
 import { getConfig } from '../shared/config/index.js';
 import { createLogger } from '../shared/utils/logger.js';
-import { BridgeState, BridgeEvents, TSClient, TSChannel, DiscordVoiceState, UserLink, ChannelMapping, DiscordMessage, AudioConfig, RoleMapping } from '../shared/types/index.js';
+import type { BridgeState, BridgeEvents, TSClient, TSChannel, DiscordVoiceState, UserLink, ChannelMapping, DiscordMessage, AudioConfig, RoleMapping } from '../shared/types/index.js';
 import { BridgeError, ConnectionError, TeamSpeakError, DiscordError } from '../shared/utils/errors.js';
 import { ChatSync } from './chat/index.js';
 import { createTS3Client, TS3QueryClient } from '../teamspeak/ts3/client.js';
@@ -123,12 +123,12 @@ export class BridgeCore extends EventEmitter {
    */
   async start(): Promise<void> {
     if (this.state !== 'disconnected') {
-      logger.warn('Bridge already started', { state: this.state });
+      logger.warn({ state: this.state }, 'Bridge already started');
       return;
     }
 
     this.setState('connecting');
-    logger.info('Starting bridge components...');
+    logger.info({ error: String(error) }, 'Starting bridge components...');
 
     try {
       // Initialize components in order
@@ -144,11 +144,11 @@ export class BridgeCore extends EventEmitter {
 
       this.setState('connected');
       this.reconnectAttempts = 0;
-      logger.info('Bridge started successfully');
+      logger.info({}, 'Bridge started successfully');
       this.emit('bridge.ready');
     } catch (error) {
       this.setState('error');
-      logger.error('Failed to start bridge', { error: String(error) });
+      logger.error('Failed to start bridge');
       throw error;
     }
   }
@@ -247,7 +247,7 @@ export class BridgeCore extends EventEmitter {
     this.tsConnected = true;
     this.tsConnectedUsers = this.teamspeakClient.getTSClients?.()?.length || 0;
     this.emitRichPresenceUpdate();
-    logger.info('TeamSpeak client connected');
+    logger.info({}, 'TeamSpeak client connected');
   }
 
   private async initializeDiscord(): Promise<void> {
@@ -285,7 +285,7 @@ export class BridgeCore extends EventEmitter {
     await this.discordClient.connect();
     this.dcConnected = true;
     this.emitRichPresenceUpdate();
-    logger.info('Discord client connected');
+    logger.info({}, 'Discord client connected');
   }
 
   private async initializeAudioPipeline(): Promise<void> {
@@ -351,12 +351,12 @@ export class BridgeCore extends EventEmitter {
       // Start playback for Discord output
       this.audioPipeline.startPlayback();
 
-      logger.info('Audio pipeline initialized successfully');
+      logger.info({ error: String(error) }, 'Audio pipeline initialized successfully');
 
       // Start audio processing loop
       this.startAudioProcessing();
     } catch (error) {
-      logger.error('Failed to initialize audio pipeline', { error: String(error) });
+      logger.error({}, 'Failed to initialize audio pipeline');
       // Don't throw - audio pipeline is optional for basic functionality
     }
   }
@@ -383,15 +383,15 @@ export class BridgeCore extends EventEmitter {
       // Register built-in bridge commands
       this.registerBuiltinCommands();
 
-      logger.info('Chat synchronization initialized', {
+      logger.info({
         channelMappings: this.channelMappings.size,
         mentionMappings: mentionMappings.size,
-      });
+      }, 'Chat synchronization initialized');
     }
   }
 
   private async initializeUserManager(): Promise<void> {
-    logger.info('Initializing user manager...');
+    logger.info({}, 'Initializing user manager...');
     try {
       this.userManager = createUserManager(this.config);
 
@@ -427,10 +427,10 @@ export class BridgeCore extends EventEmitter {
           this.chatSync?.setMentionMappings(mentionMappings);
         });
 
-        logger.info('User manager initialized successfully');
+        logger.info({ error: String(error) }, 'User manager initialized successfully');
       }
     } catch (error) {
-      logger.error('Failed to initialize user manager', { error: String(error) });
+      logger.error({}, 'Failed to initialize user manager');
       // Don't throw - user manager is optional for basic functionality
     }
   }
@@ -480,11 +480,11 @@ export class BridgeCore extends EventEmitter {
       return 'Use @mention to poke a TeamSpeak user';
     }, 'Poke a TeamSpeak user (use @mention)', ['dc']);
 
-    logger.info('Built-in bridge commands registered', { count: this.commandRegistry.size });
+    logger.info({ count: this.commandRegistry.size }, 'Built-in bridge commands registered');
   }
 
   private async initializeUserManager(): Promise<void> {
-    logger.info('Initializing user manager...');
+    logger.info({}, 'Initializing user manager...');
     // TODO: Implement user manager
     // this.userManager = new UserManager(this.config.user);
   }
@@ -495,12 +495,12 @@ export class BridgeCore extends EventEmitter {
   }
 
   private async savePersistentState(): Promise<void> {
-    logger.info('Saving persistent state...');
+    logger.info({}, 'Saving persistent state...');
     // TODO: Save user links, channel mappings to database
   }
 
   private async shutdownComponents(): Promise<void> {
-    logger.info('Shutting down components...');
+    logger.info({}, 'Shutting down components...');
     // TODO: Gracefully disconnect all components
   }
 
@@ -515,7 +515,7 @@ export class BridgeCore extends EventEmitter {
     this.connectedTSClients.set(client.clid, client);
     this.tsConnectedUsers = this.connectedTSClients.size;
     this.tsConnected = this.tsConnectedUsers > 0;
-    logger.debug('TeamSpeak client connected', { clid: client.clid, nickname: client.clientNickname });
+    logger.debug({ clid: client.clid, nickname: client.clientNickname }, 'TeamSpeak client connected');
 
     // Check for linked Discord user
     const link = this.findUserLinkByTS(client.clientUniqueIdentifier);
@@ -536,7 +536,7 @@ export class BridgeCore extends EventEmitter {
     this.tsConnectedUsers = this.connectedTSClients.size;
     this.tsConnected = this.tsConnectedUsers > 0;
 
-    logger.debug('TeamSpeak client disconnected', { clid, reasonId, reasonMsg });
+    logger.debug({ clid, reasonId, reasonMsg }, 'TeamSpeak client disconnected');
 
     if (client) {
       this.emit('user.left', { platform: 'teamspeak', client, reason: reasonMsg });
@@ -551,7 +551,7 @@ export class BridgeCore extends EventEmitter {
     const client = this.connectedTSClients.get(clid);
     if (client) {
       client.cid = toCid;
-      logger.debug('TeamSpeak client moved', { clid, fromCid, toCid });
+      logger.debug({ clid, fromCid, toCid }, 'TeamSpeak client moved');
       this.emit('user.moved', { platform: 'teamspeak', client, fromCid, toCid });
     }
   }
@@ -590,7 +590,7 @@ export class BridgeCore extends EventEmitter {
     // Process through audio pipeline
     if (this.audioPipeline) {
       this.audioPipeline.processTSFrame(clid, pcm, sequence, timestamp).catch(error => {
-        logger.error('TS audio frame processing failed', { clid, error: String(error) });
+        logger.error({ clid, error: String(error) }, 'TS audio frame processing failed');
       });
     }
 
@@ -614,7 +614,7 @@ export class BridgeCore extends EventEmitter {
     // Process through audio pipeline
     if (this.audioPipeline) {
       this.audioPipeline.processDiscordFrame(userId, opusData, sequence).catch(error => {
-        logger.error('Discord audio frame processing failed', { userId, error: String(error) });
+        logger.error({ userId, error: String(error) }, 'Discord audio frame processing failed');
       });
     }
 
@@ -656,7 +656,7 @@ export class BridgeCore extends EventEmitter {
         this.audioPipeline.updateNetworkStats(audioStats.networkMonitor);
       }
     } catch (error) {
-      logger.error('Audio output processing failed', { error: String(error) });
+      logger.error({ error: String(error) }, 'Audio output processing failed');
     }
   }
 
@@ -668,10 +668,10 @@ export class BridgeCore extends EventEmitter {
       // Audio processing happens at frame rate (50fps = 20ms)
       setInterval(() => {
         this.processAudioOutput().catch(error => {
-          logger.error('Audio processing loop error', { error: String(error) });
+          logger.error({ error: String(error) }, 'Audio processing loop error');
         });
       }, 20);
-      logger.info('Audio processing loop started');
+      logger.info({}, 'Audio processing loop started');
     }
   }
 
@@ -681,7 +681,7 @@ export class BridgeCore extends EventEmitter {
 
     const client = this.connectedTSClients.get(clid);
     if (client) {
-      logger.debug('TeamSpeak chat message', { clid, message: message.substring(0, 50) });
+      logger.debug({ clid, message: message.substring(0, 50) }, 'TeamSpeak chat message');
       // Forward to chat sync for processing
       this.chatSync?.handleTSMessage(clid, message, client, targetMode, target);
     }
@@ -703,7 +703,7 @@ export class BridgeCore extends EventEmitter {
       this.connectedDiscordUsers.set(userId, newState);
       this.dcConnectedUsers = this.connectedDiscordUsers.size;
       this.dcConnected = this.dcConnectedUsers > 0;
-      logger.debug('Discord user joined voice', { userId, channelId: newState.channelId });
+      logger.debug({ userId, channelId: newState.channelId }, 'Discord user joined voice');
 
       // Check for linked TS user
       const link = this.findUserLinkByDiscord(userId);
@@ -718,13 +718,13 @@ export class BridgeCore extends EventEmitter {
       this.connectedDiscordUsers.delete(userId);
       this.dcConnectedUsers = this.connectedDiscordUsers.size;
       this.dcConnected = this.dcConnectedUsers > 0;
-      logger.debug('Discord user left voice', { userId });
+      logger.debug({ userId }, 'Discord user left voice');
 
       this.emit('user.left', { platform: 'discord', userId });
       this.emitRichPresenceUpdate();
     } else if (newState?.channelId && oldState?.channelId && newState.channelId !== oldState.channelId) {
       // User moved channels
-      logger.debug('Discord user moved voice', { userId, from: oldState.channelId, to: newState.channelId });
+      logger.debug({ userId, from: oldState.channelId, to: newState.channelId }, 'Discord user moved voice');
       this.emit('user.moved', { platform: 'discord', userId, from: oldState.channelId, to: newState.channelId });
     }
   }
@@ -736,7 +736,7 @@ export class BridgeCore extends EventEmitter {
     // Ignore bot messages
     if (message.authorId === this.config.discord.clientId) return;
 
-    logger.debug('Discord message created', { channelId: message.channelId, authorId: message.authorId });
+    logger.debug({ channelId: message.channelId, authorId: message.authorId }, 'Discord message created');
     // Forward to chat sync for processing
     this.chatSync?.handleDiscordMessage({
       id: message.id,
@@ -827,35 +827,35 @@ export class BridgeCore extends EventEmitter {
       threadNamePrefix: data.threadNamePrefix,
     };
     this.channelMappings.set(data.tsChannelId, mapping);
-    logger.info('Thread mapping created', { tsChannelId: data.tsChannelId, discordChannelId: data.discordChannelId });
+    logger.info({ tsChannelId: data.tsChannelId, discordChannelId: data.discordChannelId }, 'Thread mapping created');
   }
 
   private handleThreadMappingRemove(data: { tsChannelId: string }): void {
     this.channelMappings.delete(data.tsChannelId);
-    logger.info('Thread mapping removed', { tsChannelId: data.tsChannelId });
+    logger.info({ tsChannelId: data.tsChannelId }, 'Thread mapping removed');
   }
 
   private async handleThreadSync(data: { tsChannelId: string }): Promise<void> {
-    logger.info('Thread sync requested', { tsChannelId: data.tsChannelId });
+    logger.info({ tsChannelId: data.tsChannelId }, 'Thread sync requested');
     // TODO: Implement thread sync - create/update Discord threads for TS channel activity
     this.emit('thread:sync:complete', { tsChannelId: data.tsChannelId });
   }
 
   private handleDiscordThreadCreate(event: { thread: any }): void {
     // Handle new thread created in Discord
-    logger.debug('Discord thread created', { threadId: event.thread.id, parentId: event.thread.parentId });
+    logger.debug({ threadId: event.thread.id, parentId: event.thread.parentId }, 'Discord thread created');
     this.emit('thread:created', event);
   }
 
   private handleDiscordThreadUpdate(event: { oldThread: any; newThread: any }): void {
     // Handle thread updates in Discord
-    logger.debug('Discord thread updated', { threadId: event.newThread.id });
+    logger.debug({ threadId: event.newThread.id }, 'Discord thread updated');
     this.emit('thread:updated', event);
   }
 
   private handleDiscordThreadDelete(event: { thread: any }): void {
     // Handle thread deletion in Discord
-    logger.debug('Discord thread deleted', { threadId: event.thread.id });
+    logger.debug({ threadId: event.thread.id }, 'Discord thread deleted');
     this.emit('thread:deleted', event);
   }
 
@@ -876,25 +876,25 @@ export class BridgeCore extends EventEmitter {
     // Find the linked user
     const link = this.findUserLinkByDiscord(data.userId);
     if (!link) {
-      logger.warn('No linked user found for reaction role add', { userId: data.userId });
+      logger.warn({ userId: data.userId }, 'No linked user found for reaction role add');
       return;
     }
 
     // Find the TeamSpeak client
     const tsClient = this.connectedTSClients.get(link.tsUniqueId);
     if (!tsClient) {
-      logger.warn('TeamSpeak client not connected for reaction role', { tsUniqueId: link.tsUniqueId });
+      logger.warn({ tsUniqueId: link.tsUniqueId }, 'TeamSpeak client not connected for reaction role');
       return;
     }
 
     // TODO: Implement actual TeamSpeak server group assignment
     // This would require sending a command to the TeamSpeak server
-    logger.info('Reaction role add requested', {
+    logger.info({
       userId: data.userId,
       tsUniqueId: data.tsUniqueId,
       tsGroupName: data.tsGroupName,
       emoji: data.emoji,
-    });
+    }, 'Reaction role add requested');
 
     // Emit event for TeamSpeak client to handle the actual group assignment
     this.emit('ts:reactionrole:add', {
@@ -916,24 +916,24 @@ export class BridgeCore extends EventEmitter {
     // Find the linked user
     const link = this.findUserLinkByDiscord(data.userId);
     if (!link) {
-      logger.warn('No linked user found for reaction role remove', { userId: data.userId });
+      logger.warn({ userId: data.userId }, 'No linked user found for reaction role remove');
       return;
     }
 
     // Find the TeamSpeak client
     const tsClient = this.connectedTSClients.get(link.tsUniqueId);
     if (!tsClient) {
-      logger.warn('TeamSpeak client not connected for reaction role remove', { tsUniqueId: link.tsUniqueId });
+      logger.warn({ tsUniqueId: link.tsUniqueId }, 'TeamSpeak client not connected for reaction role remove');
       return;
     }
 
     // TODO: Implement actual TeamSpeak server group removal
-    logger.info('Reaction role remove requested', {
+    logger.info({
       userId: data.userId,
       tsUniqueId: data.tsUniqueId,
       tsGroupName: data.tsGroupName,
       emoji: data.emoji,
-    });
+    }, 'Reaction role remove requested');
 
     // Emit event for TeamSpeak client to handle the actual group removal
     this.emit('ts:reactionrole:remove', {
@@ -964,14 +964,14 @@ export class BridgeCore extends EventEmitter {
     // Find the linked user
     const link = this.findUserLinkByDiscord(data.discordUserId);
     if (!link || link.tsUniqueId !== data.tsUniqueId) {
-      logger.warn('No valid linked user for mention poke', { discordUserId: data.discordUserId });
+      logger.warn({ discordUserId: data.discordUserId }, 'No valid linked user for mention poke');
       return;
     }
 
     // Find the TeamSpeak client
     const tsClient = this.connectedTSClients.get(link.tsUniqueId);
     if (!tsClient) {
-      logger.warn('TeamSpeak client not connected for mention poke', { tsUniqueId: link.tsUniqueId });
+      logger.warn({ tsUniqueId: link.tsUniqueId }, 'TeamSpeak client not connected for mention poke');
       return;
     }
 
@@ -981,7 +981,7 @@ export class BridgeCore extends EventEmitter {
       this.teamspeakClient.pokeClient?.(link.tsUniqueId, `You were mentioned by ${link.discordUsername} on Discord`);
     }
 
-    logger.info('TS poke sent for mention', { tsUniqueId: link.tsUniqueId, clid: tsClient.clid });
+    logger.info({ tsUniqueId: link.tsUniqueId, clid: tsClient.clid }, 'TS poke sent for mention');
   }
 
   // ========================================================================
@@ -998,7 +998,7 @@ export class BridgeCore extends EventEmitter {
    */
   registerCommand(name: string, handler: (args: string[], context: CommandContext) => Promise<string>, description: string, platforms: ('ts' | 'dc')[] = ['ts', 'dc']): void {
     this.commandRegistry.set(name.toLowerCase(), { handler, description, platforms });
-    logger.debug('Bridge command registered', { name, platforms });
+    logger.debug({ name, platforms }, 'Bridge command registered');
   }
 
   /**
@@ -1010,13 +1010,13 @@ export class BridgeCore extends EventEmitter {
 
     const registered = this.commandRegistry.get(cmd);
     if (!registered) {
-      logger.debug('Unknown bridge command', { command: cmd });
+      logger.debug({ command: cmd }, 'Unknown bridge command');
       return;
     }
 
     // Check platform permission
     if (!registered.platforms.includes(platform)) {
-      logger.debug('Command not allowed on this platform', { command: cmd, platform });
+      logger.debug({ command: cmd, platform }, 'Command not allowed on this platform');
       return;
     }
 
@@ -1038,7 +1038,7 @@ export class BridgeCore extends EventEmitter {
         }
       }
     } catch (error) {
-      logger.error('Command execution failed', { command: cmd, error: String(error) });
+      logger.error({ command: cmd, error: String(error) }, 'Command execution failed');
     }
   }
 
@@ -1105,18 +1105,18 @@ export class BridgeCore extends EventEmitter {
   }
 
   private handleLinkedUserConnect(link: UserLink, tsClient: TSClient): void {
-    logger.info('Linked user connected to TeamSpeak', {
+    logger.info({
       discordId: link.discordId,
       tsUniqueId: link.tsUniqueId,
-    });
+    }, 'Linked user connected to TeamSpeak');
     // TODO: Notify Discord, update presence
   }
 
   private handleLinkedUserVoiceJoin(link: UserLink, voiceState: DiscordVoiceState): void {
-    logger.info('Linked user joined Discord voice', {
+    logger.info({
       discordId: link.discordId,
       channelId: voiceState.channelId,
-    });
+    }, 'Linked user joined Discord voice');
     // TODO: Connect TS audio to Discord voice channel
   }
 
@@ -1127,7 +1127,7 @@ export class BridgeCore extends EventEmitter {
   private setState(state: BridgeState): void {
     const oldState = this.state;
     this.state = state;
-    logger.debug('Bridge state changed', { from: oldState, to: state });
+    logger.debug({ from: oldState, to: state }, 'Bridge state changed');
     this.emit('state.change', { from: oldState, to: state });
   }
 
@@ -1187,7 +1187,7 @@ export class BridgeCore extends EventEmitter {
       // @ts-ignore
       await this.teamspeakClient.sendMessage(targetMode, target, message);
     } else {
-      logger.warn('TeamSpeak client not initialized');
+      logger.warn({}, 'TeamSpeak client not initialized');
     }
   }
 
@@ -1198,7 +1198,7 @@ export class BridgeCore extends EventEmitter {
     if (this.discordClient) {
       await this.discordClient.sendMessage(channelId, content);
     } else {
-      logger.warn('Discord client not initialized');
+      logger.warn({}, 'Discord client not initialized');
     }
   }
 
@@ -1207,7 +1207,7 @@ export class BridgeCore extends EventEmitter {
    */
   async moveTSClient(clid: string, cid: string): Promise<void> {
     // TODO: Implement via TeamSpeak client
-    logger.debug('Moving TS client', { clid, cid });
+    logger.debug({ clid, cid }, 'Moving TS client');
   }
 
   /**
@@ -1215,7 +1215,7 @@ export class BridgeCore extends EventEmitter {
    */
   async moveDiscordUser(userId: string, channelId: string): Promise<void> {
     // TODO: Implement via Discord client
-    logger.debug('Moving Discord user', { userId, channelId });
+    logger.debug({ userId, channelId }, 'Moving Discord user');
   }
   // ========================================================================
   // User Management Public API

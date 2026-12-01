@@ -24,7 +24,7 @@ export class NicknameSyncManager extends EventEmitter<NicknameSyncManagerEvents>
   }
 
   async initialize(tsClient: any, discordClient: any): Promise<void> {
-    logger.info('Initializing Nickname Sync Manager...');
+    logger.info({}, 'Initializing Nickname Sync Manager...');
     logger.info('Nickname Sync Manager initialized');
   }
 
@@ -44,12 +44,12 @@ export class NicknameSyncManager extends EventEmitter<NicknameSyncManagerEvents>
       this.emit('nickname:synced', 'teamspeak', sanitizedName);
     }
 
-    logger.info('Nickname synced', {
+    logger.info({
       platform,
       tsUniqueId: link.tsUniqueId,
       discordId: link.discordId,
       newName: sanitizedName,
-    });
+    }, 'Nickname synced');
   }
 
   /**
@@ -62,9 +62,9 @@ export class NicknameSyncManager extends EventEmitter<NicknameSyncManagerEvents>
       // const member = await guild.members.fetch(discordId);
       // await member.setNickname(nickname);
 
-      logger.debug('Discord nickname updated (stub)', { discordId: '***', nickname });
+      logger.debug({ discordId: '***', nickname }, 'Discord nickname updated (stub)');
     } catch (error) {
-      logger.error('Failed to update Discord nickname', { error: String(error) });
+      logger.error({ error: String(error) }, 'Failed to update Discord nickname');
       throw new BridgeError(`Failed to update Discord nickname: ${error}`, 'NICKNAME_SYNC_FAILED', 500);
     }
   }
@@ -77,9 +77,9 @@ export class NicknameSyncManager extends EventEmitter<NicknameSyncManagerEvents>
       // This would require access to TeamSpeak client
       // await tsClient.updateClientNickname(tsUniqueId, nickname);
 
-      logger.debug('TeamSpeak nickname updated (stub)', { tsUniqueId: '***', nickname });
+      logger.debug({ tsUniqueId: '***', nickname }, 'TeamSpeak nickname updated (stub)');
     } catch (error) {
-      logger.error('Failed to update TeamSpeak nickname', { error: String(error) });
+      logger.error({ error: String(error) }, 'Failed to update TeamSpeak nickname');
       throw new BridgeError(`Failed to update TeamSpeak nickname: ${error}`, 'NICKNAME_SYNC_FAILED', 500);
     }
   }

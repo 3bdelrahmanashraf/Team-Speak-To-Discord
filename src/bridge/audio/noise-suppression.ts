@@ -11,7 +11,7 @@ const logger = createLogger('bridge:audio:noise-suppression');
 export interface NoiseSuppressionConfig {
   sampleRate: number;
   frameSize: number;
-  mode?: 'rnnoise' | 'webrtc' | 'auto';
+  mode?: 'auto' | 'spectral' | 'rnnoise' | 'webrtc';
   strength?: number; // 0-100, higher = more aggressive
 }
 
@@ -19,6 +19,12 @@ export interface NoiseSuppressionResult {
   audio: Float32Array;
   noiseLevel: number;
   speechProbability: number;
+}
+
+export interface NoiseSuppression {
+  process(audio: Float32Array): NoiseSuppressionResult;
+  reset(): void;
+  destroy(): void;
 }
 
 // RNNoise native module (if available)
@@ -30,15 +36,29 @@ let RNNoiseModule: {
   };
 } | null = null;
 
+// Use a more permissive type for internal use
+type RNNoiseModuleType = {
+  createDenoiser: (sampleRate: number) => {
+    process: (input: Float32Array) => Float32Array;
+    destroy: () => void;
+    getNoiseLevel: () => number;
+  };
+};
+
 async function loadRNNoise(): Promise<boolean> {
   try {
-    // Try to load rnnoise-wasm or similar
-    const rnnoise = await import('rnnoise-wasm');
-    RNNoiseModule = rnnoise;
-    logger.info('RNNoise module loaded successfully');
+    // Try to load rnnoise-wasm - if not available, use fallback
+    const mod = await import('rnnoise-wasm').catch(() => null);
+    if (!mod) {
+      logger.debug({}, 'RNNoise package not available, using fallback');
+      return false;
+    }
+    // Type assertion to handle dynamic import
+    RNNoiseModule = mod as { createDenoiser: (sampleRate: number) => { process: (input: Float32Array) => Float32Array; destroy: () => void; getNoiseLevel: () => number; } };
+    logger.info({}, 'RNNoise module loaded successfully');
     return true;
   } catch {
-    logger.debug('RNNoise not available');
+    logger.debug({}, 'RNNoise not available, using fallback');
     return false;
   }
 }
@@ -55,7 +75,7 @@ async function loadWebRTCNoise(): Promise<boolean> {
   try {
     // WebRTC noise suppression is typically available via browser APIs
     // In Node.js, we might use a native binding or fallback
-    logger.debug('WebRTC noise suppression not available in Node.js');
+    logger.debug({}, 'WebRTC noise suppression not available in Node.js');
     return false;
   } catch {
     return false;
@@ -66,7 +86,7 @@ async function loadWebRTCNoise(): Promise<boolean> {
  * Simple spectral gating noise suppression (fallback)
  * Basic but effective for reducing stationary noise
  */
-export class SpectralGateNoiseSuppression {
+export class SpectralGateNoiseSuppression implements NoiseSuppression {
   private config: Required<NoiseSuppressionConfig>;
   private noiseProfile: Float32Array | null = null;
   private learningFrames: number = 0;
@@ -127,8 +147,10 @@ export class SpectralGateNoiseSuppression {
       this.noiseProfile.set(audio);
     } else {
       // Exponential moving average
+      const profile = this.noiseProfile!;
       for (let i = 0; i < audio.length; i++) {
-        this.noiseProfile[i] = this.smoothingFactor * this.noiseProfile[i] + (1 - this.smoothingFactor) * Math.abs(audio[i]);
+        const audioVal = audio[i] as number;
+        profile[i] = this.smoothingFactor * (profile[i] as number) + (1 - this.smoothingFactor) * Math.abs(audioVal);
       }
     }
   }
@@ -143,10 +165,11 @@ export class SpectralGateNoiseSuppression {
 
     const output = new Float32Array(audio.length);
     const strength = this.config.strength / 100; // 0-1
+    const profile = this.noiseProfile!;
 
     for (let i = 0; i < audio.length; i++) {
-      const signalLevel = Math.abs(audio[i]);
-      const noiseLevel = this.noiseProfile[i];
+      const signalLevel = Math.abs(audio[i] as number);
+      const noiseLevel = profile[i] as number;
 
       // Calculate gate threshold
       const threshold = noiseLevel * (1 + strength * 2);
@@ -154,10 +177,10 @@ export class SpectralGateNoiseSuppression {
       if (signalLevel > threshold) {
         // Signal above threshold - pass through with slight attenuation
         const attenuation = Math.max(0.1, 1 - (noiseLevel / signalLevel) * strength);
-        output[i] = audio[i] * attenuation;
+        output[i] = (audio[i] as number) * attenuation;
       } else {
         // Signal below threshold - suppress
-        output[i] = audio[i] * (1 - strength) * 0.1;
+        output[i] = (audio[i] as number) * (1 - strength) * 0.1;
       }
     }
 
@@ -170,7 +193,7 @@ export class SpectralGateNoiseSuppression {
   private estimateNoiseLevel(audio: Float32Array): number {
     let sum = 0;
     for (let i = 0; i < audio.length; i++) {
-      sum += Math.abs(audio[i]);
+      sum += Math.abs(audio[i] as number);
     }
     return sum / audio.length;
   }
@@ -182,14 +205,15 @@ export class SpectralGateNoiseSuppression {
     // Simple heuristic: high zero-crossing rate + energy variation = likely speech
     let zeroCrossings = 0;
     let energy = 0;
-    let prevSample = audio[0];
+    let prevSample = audio[0] as number;
 
     for (let i = 1; i < audio.length; i++) {
-      if ((prevSample >= 0 && audio[i] < 0) || (prevSample < 0 && audio[i] >= 0)) {
+      const current = audio[i] as number;
+      if ((prevSample >= 0 && current < 0) || (prevSample < 0 && current >= 0)) {
         zeroCrossings++;
       }
-      energy += audio[i] * audio[i];
-      prevSample = audio[i];
+      energy += current * current;
+      prevSample = current;
     }
 
     const zcr = zeroCrossings / audio.length;
@@ -216,14 +240,24 @@ export class SpectralGateNoiseSuppression {
   setStrength(strength: number): void {
     this.config.strength = Math.max(0, Math.min(100, strength));
   }
+
+  /**
+   * Clean up resources
+   */
+  destroy(): void {
+    this.noiseProfile = null;
+    this.learningFrames = 0;
+    logger.debug({}, 'SpectralGateNoiseSuppression destroyed');
+  }
 }
 
 /**
  * RNNoise Wrapper (when available)
  */
-export class RNNoiseWrapper {
+export class RNNoiseWrapper implements NoiseSuppression {
   private denoiser: any;
   private config: Required<NoiseSuppressionConfig>;
+  private rnNoiseModule: RNNoiseModuleType;
 
   constructor(config: NoiseSuppressionConfig) {
     if (!RNNoiseModule) {
@@ -236,9 +270,10 @@ export class RNNoiseWrapper {
       mode: config.mode ?? 'rnnoise',
       strength: config.strength ?? 50,
     };
+    this.rnNoiseModule = RNNoiseModule!;
 
     this.denoiser = RNNoiseModule.createDenoiser(config.sampleRate);
-    logger.info('RNNoise denoiser created', { sampleRate: config.sampleRate });
+    logger.info({ sampleRate: config.sampleRate }, 'RNNoise denoiser created');
   }
 
   process(audio: Float32Array): NoiseSuppressionResult {
@@ -260,7 +295,7 @@ export class RNNoiseWrapper {
         speechProbability: noiseLevel < 0.1 ? 0.8 : 0.3,
       };
     } catch (error) {
-      logger.error('RNNoise processing failed', { error });
+      logger.error({ error }, 'RNNoise processing failed');
       return {
         audio: new Float32Array(audio),
         noiseLevel: 0,
@@ -271,28 +306,50 @@ export class RNNoiseWrapper {
 
   destroy(): void {
     this.denoiser?.destroy();
-    logger.debug('RNNoise denoiser destroyed');
+    logger.debug({}, 'RNNoise denoiser destroyed');
+  }
+
+  reset(): void {
+    // RNNoise doesn't have a reset, but we can recreate the denoiser
+    this.denoiser?.destroy();
+    this.denoiser = this.rnNoiseModule?.createDenoiser(this.config.sampleRate);
+    logger.debug({}, 'RNNoise denoiser reset');
   }
 }
 
 /**
  * Factory function to create best available noise suppression
  */
-export async function createNoiseSuppression(config: NoiseSuppressionConfig): Promise<SpectralGateNoiseSuppression | RNNoiseWrapper> {
-  const hasRNNoise = await loadRNNoise();
+export async function createNoiseSuppression(config: NoiseSuppressionConfig): Promise<NoiseSuppression> {
+  const mode = config.mode ?? 'auto';
 
-  if (hasRNNoise && config.mode !== 'webrtc') {
-    logger.info('Using RNNoise for noise suppression');
-    return new RNNoiseWrapper(config);
+  if (mode === 'auto') {
+    const hasRNNoise = await loadRNNoise();
+    if (hasRNNoise) {
+      logger.info({}, 'Using RNNoise for noise suppression');
+      return new RNNoiseWrapper(config);
+    }
+
+    const hasWebRTC = await loadWebRTCNoise();
+    if (hasWebRTC) {
+      logger.info({}, 'Using WebRTC noise suppression');
+      // Would return WebRTC wrapper here
+    }
+  } else if (mode === 'rnnoise') {
+    const hasRNNoise = await loadRNNoise();
+    if (hasRNNoise) {
+      logger.info({}, 'Using RNNoise for noise suppression');
+      return new RNNoiseWrapper(config);
+    }
+  } else if (mode === 'webrtc') {
+    const hasWebRTC = await loadWebRTCNoise();
+    if (hasWebRTC) {
+      logger.info({}, 'Using WebRTC noise suppression');
+      // Would return WebRTC wrapper here
+    }
   }
 
-  const hasWebRTC = await loadWebRTCNoise();
-  if (hasWebRTC && config.mode !== 'rnnoise') {
-    logger.info('Using WebRTC noise suppression');
-    // Would return WebRTC wrapper here
-  }
-
-  logger.info('Using Spectral Gate noise suppression (fallback)');
+  logger.info({}, 'Using Spectral Gate noise suppression (fallback)');
   return new SpectralGateNoiseSuppression(config);
 }
 
@@ -317,7 +374,7 @@ export interface ProcessedAudioFrame {
 
 export class AudioProcessor {
   private vad: any;
-  private noiseSuppression: SpectralGateNoiseSuppression | RNNoiseWrapper;
+  private noiseSuppression: NoiseSuppression | null = null;
   private config: AudioProcessorConfig;
 
   constructor(config: AudioProcessorConfig) {
@@ -340,13 +397,16 @@ export class AudioProcessor {
       ...this.config.noiseConfig,
     });
 
-    logger.info('Audio processor initialized', {
+    logger.info({
       sampleRate: this.config.sampleRate,
       frameSize: this.config.frameSize,
-    });
+    }, 'Audio processor initialized');
   }
 
   process(audio: Float32Array): ProcessedAudioFrame {
+    if (!this.noiseSuppression) {
+      throw new Error('AudioProcessor not initialized');
+    }
     // Apply noise suppression first
     const noiseResult = this.noiseSuppression.process(audio);
 

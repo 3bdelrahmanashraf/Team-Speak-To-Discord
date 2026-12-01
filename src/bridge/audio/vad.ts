@@ -52,9 +52,9 @@ async function loadSileroVAD(): Promise<void> {
     SileroModel = loaded.model;
     SileroUtils = loaded.utils;
 
-    logger.info('Silero VAD model loaded successfully');
+    logger.info({}, 'Silero VAD model loaded successfully');
   } catch (error) {
-    logger.warn('Silero VAD not available, using fallback', { error });
+    logger.warn({ error }, 'Silero VAD not available, using fallback');
     // Silero VAD is optional - we'll use a fallback energy-based VAD
     SileroModule = null;
     SileroModel = null;
@@ -93,7 +93,8 @@ export class EnergyVAD {
   private calculateEnergy(audio: Float32Array): number {
     let sum = 0;
     for (let i = 0; i < audio.length; i++) {
-      sum += audio[i] * audio[i];
+      const sample = audio[i] as number;
+      sum += sample * sample;
     }
     return Math.sqrt(sum / audio.length);
   }
@@ -233,7 +234,7 @@ export class SileroVADWrapper {
     // Convert to format expected by Silero (Int16)
     const int16Audio = new Int16Array(audio.length);
     for (let i = 0; i < audio.length; i++) {
-      const sample = Math.max(-1, Math.min(1, audio[i]));
+      const sample = Math.max(-1, Math.min(1, audio[i] as number));
       int16Audio[i] = sample < 0 ? sample * 0x8000 : sample * 0x7FFF;
     }
 
@@ -261,7 +262,7 @@ export async function createVAD(config: VADConfig): Promise<EnergyVAD | SileroVA
   await loadSileroVAD();
 
   if (SileroModel && SileroUtils) {
-    logger.info('Using Silero VAD for voice activity detection');
+    logger.info({}, 'Using Silero VAD for voice activity detection');
     return new SileroVADWrapper(config);
   } else {
     logger.info('Using Energy-based VAD (fallback)');
@@ -314,7 +315,8 @@ export class AdaptiveVAD {
   private calculateEnergy(audio: Float32Array): number {
     let sum = 0;
     for (let i = 0; i < audio.length; i++) {
-      sum += audio[i] * audio[i];
+      const sample = audio[i] as number;
+      sum += sample * sample;
     }
     return Math.sqrt(sum / audio.length);
   }

@@ -43,7 +43,7 @@ const DEFAULT_CONFIG: JitterBufferConfig = {
  * Jitter Buffer for smoothing network audio delivery
  */
 export class JitterBuffer {
-  private config: JitterBufferConfig;
+  protected config: JitterBufferConfig;
   private buffer: Float32Array[] = [];
   private sequence: number = 0;
   private expectedSequence: number = 0;
@@ -58,12 +58,12 @@ export class JitterBuffer {
   private jitterSamples: number[] = [];
   private readonly maxJitterSamples: number = 100;
   private lastTimestamp: number = 0;
-  private firstPacket: boolean = true;
+  protected firstPacket: boolean = true;
 
   constructor(config: Partial<JitterBufferConfig> = {}) {
     this.config = { ...DEFAULT_CONFIG, ...config };
     this.stats.targetSize = this.config.targetBufferSize;
-    logger.info('Jitter buffer initialized', this.config);
+    logger.info({ config: this.config }, 'Jitter buffer initialized');
   }
 
   /**
@@ -85,7 +85,7 @@ export class JitterBuffer {
         this.firstPacket = false;
       } else if (sequence < this.expectedSequence) {
         // Late packet - discard
-        logger.debug('Late packet discarded', { sequence, expected: this.expectedSequence });
+        logger.debug({ sequence, expected: this.expectedSequence }, 'Late packet discarded');
         return;
       } else if (sequence > this.expectedSequence) {
         // Gap detected - insert concealment frames
@@ -105,7 +105,7 @@ export class JitterBuffer {
       const overflow = this.buffer.length - this.config.maxBufferSize;
       this.buffer.splice(0, overflow);
       this.stats.overruns += overflow;
-      logger.debug('Jitter buffer overflow', { overflow, newSize: this.buffer.length });
+      logger.debug({ overflow, newSize: this.buffer.length }, 'Jitter buffer overflow');
     }
 
     // Calculate jitter from timestamp
@@ -133,7 +133,7 @@ export class JitterBuffer {
       // Buffer underrun - generate concealment frame
       this.stats.underruns++;
       this.stats.concealedFrames++;
-      logger.debug('Jitter buffer underrun', { totalUnderruns: this.stats.underruns });
+      logger.debug({ totalUnderruns: this.stats.underruns }, 'Jitter buffer underrun');
       return this.concealFrame();
     }
 
@@ -161,8 +161,8 @@ export class JitterBuffer {
   /**
    * Handle sequence gap with concealment
    */
-  private handleGap(gap: number): void {
-    logger.debug('Sequence gap detected', { gap, bufferSize: this.buffer.length });
+  protected handleGap(gap: number): void {
+    logger.debug({ gap, bufferSize: this.buffer.length }, 'Sequence gap detected');
 
     for (let i = 0; i < gap; i++) {
       this.stats.concealedFrames++;
@@ -190,12 +190,13 @@ export class JitterBuffer {
 
     // Simple waveform substitution - repeat last frame with fade
     if (this.buffer.length > 0) {
-      const lastFrame = this.buffer[this.buffer.length - 1];
+      const lastFrame = this.buffer[this.buffer.length - 1]!;
       const concealed = new Float32Array(lastFrame.length);
       const fade = 0.8; // Fade factor
 
       for (let i = 0; i < lastFrame.length; i++) {
-        concealed[i] = lastFrame[i] * fade;
+        const sample = lastFrame[i];
+        concealed[i] = (sample ?? 0) * fade;
       }
 
       return concealed;
@@ -226,11 +227,11 @@ export class JitterBuffer {
 
     if (Math.abs(newTarget - this.stats.targetSize) > 1) {
       this.stats.targetSize = newTarget;
-      logger.debug('Jitter buffer target adjusted', {
+      logger.debug({
         targetSize: this.stats.targetSize,
         avgJitter,
         jitterFrames,
-      });
+      }, 'Jitter buffer target adjusted');
     }
   }
 
@@ -258,7 +259,7 @@ export class JitterBuffer {
       concealedFrames: 0,
       avgJitter: 0,
     };
-    logger.debug('Jitter buffer cleared');
+    logger.debug({}, 'Jitter buffer cleared');
   }
 
   /**
@@ -333,7 +334,7 @@ export class RTPJitterBuffer extends JitterBuffer {
         this.handleGap(gapFrames);
       } else if (timestampDiff < expectedDiff - frameDuration) {
         // Late or reordered packet
-        logger.debug('Late RTP packet', { diff: timestampDiff - expectedDiff });
+        logger.debug({ diff: timestampDiff - expectedDiff }, 'Late RTP packet');
       }
     }
 
@@ -375,7 +376,7 @@ export class PlaybackJitterBuffer extends JitterBuffer {
       }
     }, frameDuration);
 
-    logger.debug('Playback jitter buffer started');
+    logger.debug({}, 'Playback jitter buffer started');
   }
 
   /**
