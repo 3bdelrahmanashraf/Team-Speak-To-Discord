@@ -17,9 +17,21 @@ import {
   TS3PermissionEntry,
   TS3BanEntry,
   TS3ServerEvent,
+  TS3ClientConnectEvent,
+  TS3ClientDisconnectEvent,
+  TS3ClientMoveEvent,
+  TS3ClientTalkEvent,
+  TS3TextMessageEvent,
+  TS3ChannelCreateEvent,
+  TS3ChannelDeleteEvent,
+  TS3ChannelUpdateEvent,
+  TS5ClientConnectEvent,
+  TS5ClientDisconnectEvent,
+  TS5ClientMoveEvent,
+  TS5ClientTalkEvent,
+  TS5TextMessageEvent,
   TSConnectionState,
   TSConnectionStatus,
-  TSConnectionConfig,
 } from '../types.js';
 import {
   parseQueryResponse,
@@ -85,13 +97,7 @@ export class TS3QueryClient extends EventEmitter {
     return { ...this.config };
   }
 
-  getServerInfo() {
-    return {
-      version: this.serverVersion,
-      build: this.serverBuild,
-      name: this.serverName,
-    };
-  }
+  // Duplicate removed - use async getServerInfo() instead
 
   getClientId(): string {
     return this.clientId;
@@ -99,78 +105,6 @@ export class TS3QueryClient extends EventEmitter {
 
   isConnected(): boolean {
     return this.state === 'connected' && this.socket !== null && !this.socket.destroyed;
-  }
-
-  // ========================================================================
-  // Connection Management
-  // ========================================================================
-
-  async connect(): Promise<void> {
-    if (this.state === 'connecting' || this.state === 'connected') {
-      logger.warn({
-      host: this.config.host,
-      port: this.config.queryPort,
-    }, 'Already connecting or connected');
-      return;
-    }
-
-    this.isShuttingDown = false;
-    this.setState('connecting');
-    logger.info({}, 'Connecting to TeamSpeak 3 ServerQuery');
-
-    return new Promise((resolve, reject) => {
-      this.socket = createConnection(
-        {
-          host: this.config.host,
-          port: this.config.queryPort,
-          timeout: 10000,
-        },
-        () => this.onSocketConnect()
-      );
-
-      this.socket.on('error', (error) => this.onSocketError(error, reject));
-      this.socket.on('close', (hadError) => this.onSocketClose(hadError));
-      this.socket.on('data', (data) => this.onSocketData(data));
-
-      // Set connection timeout
-      const connectTimeout = setTimeout(() => {
-        if (this.state === 'connecting') {
-          this.socket?.destroy();
-          reject(new ConnectionError(
-            'Connection timeout',
-            this.config.host,
-            this.config.queryPort,
-            true
-          ));
-        }
-      }, 15000);
-
-      // Store original reject to call after successful auth
-      const originalReject = reject;
-      const originalResolve = resolve;
-
-      // Override reject to clear timeout
-      const wrappedReject = (error: Error) => {
-        clearTimeout(connectTimeout);
-        originalReject(error);
-      };
-
-      // We need to wait for authentication to complete
-      const checkAuth = setInterval(() => {
-        if (this.state === 'connected') {
-          clearInterval(checkAuth);
-          clearTimeout(connectTimeout);
-          originalResolve();
-        } else if (this.state === 'error' || this.state === 'disconnected') {
-          clearInterval(checkAuth);
-          clearTimeout(connectTimeout);
-        }
-      }, 100);
-
-      // Store for cleanup
-      (this as unknown as { _checkAuth?: ReturnType<typeof setInterval> })._checkAuth = checkAuth;
-      (this as unknown as { _wrappedReject?: (error: Error) => void })._wrappedReject = wrappedReject;
-    });
   }
 
   async disconnect(): Promise<void> {
@@ -209,7 +143,7 @@ export class TS3QueryClient extends EventEmitter {
       this.emit('error', new ConnectionError(
         'Max reconnect attempts reached',
         this.config.host,
-        this.config.queryPort,
+        (this.config.queryPort ?? 10011),
         false
       ));
       return;
@@ -238,7 +172,7 @@ export class TS3QueryClient extends EventEmitter {
 
   async sendCommand(command: string, params: Record<string, string | number | boolean> = {}): Promise<TS3QueryResponse> {
     if (!this.isConnected()) {
-      throw new ConnectionError('Not connected', this.config.host, this.config.queryPort, true);
+      throw new ConnectionError('Not connected', this.config.host, (this.config.queryPort ?? 10011), true);
     }
 
     const fullCommand = buildCommand(command, params);
@@ -268,7 +202,7 @@ export class TS3QueryClient extends EventEmitter {
 
   async sendCommandRaw(command: string): Promise<TS3QueryResponse> {
     if (!this.isConnected()) {
-      throw new ConnectionError('Not connected', this.config.host, this.config.queryPort, true);
+      throw new ConnectionError('Not connected', this.config.host, (this.config.queryPort ?? 10011), true);
     }
 
     const id = ++this.commandId;
@@ -368,9 +302,9 @@ export class TS3QueryClient extends EventEmitter {
     const response = await this.sendCommand('serverinfo');
     if (response.error.id === 0 && response.data && response.data.length > 0) {
       const info = response.data[0] as Record<string, string>;
-      this.serverName = info.virtualserver_name || '';
-      this.serverVersion = info.virtualserver_version || '';
-      this.serverBuild = parseInt(info.virtualserver_build || '0', 10);
+      this.serverName = info['virtualserver_name'] || '';
+      this.serverVersion = info['virtualserver_version'] || '';
+      this.serverBuild = parseInt(info['virtualserver_build'] || '0', 10);
     }
   }
 
@@ -569,9 +503,9 @@ export class TS3QueryClient extends EventEmitter {
       channel_type: 0, // permanent
     };
 
-    if (parentCid) params.cpid = parentCid;
-    if (topic) params.channel_topic = topic;
-    if (password) params.channel_password = password;
+    if (parentCid) params['cpid'] = parentCid;
+    if (topic) params['channel_topic'] = topic;
+    if (password) params['channel_password'] = password;
 
     const response = await this.sendCommand('channelcreate', params);
 
@@ -586,7 +520,7 @@ export class TS3QueryClient extends EventEmitter {
     }
 
     const data = response.data?.[0] as Record<string, string> | undefined;
-    return data?.cid || '';
+    return data ? (data['cid'] ?? '') : '';
   }
 
   async deleteChannel(cid: string, force: boolean = false): Promise<void> {
@@ -630,8 +564,8 @@ export class TS3QueryClient extends EventEmitter {
     }
 
     const ftData = response.data?.[0] as Record<string, string> | undefined;
-    const ftKey = ftData?.ftkey || '';
-    const ftPort = parseInt(ftData?.ftport || '30033', 10);
+    const ftKey = ftData ? ftData['ftkey'] : '';
+    const ftPort = parseInt(ftData ? (ftData['ftport'] ?? '30033') : '30033', 10);
 
     if (!ftKey) {
       throw new BridgeError('Failed to get file transfer key', 'FT_KEY_MISSING', 500);
@@ -674,8 +608,8 @@ export class TS3QueryClient extends EventEmitter {
     }
 
     const ftData = response.data?.[0] as Record<string, string> | undefined;
-    const ftPort = parseInt(ftData?.ftport || '30033', 10);
-    const ftSize = parseInt(ftData?.ftsize || '0', 10);
+    const ftPort = parseInt(ftData ? (ftData['ftport'] ?? '30033') : '30033', 10);
+    const ftSize = parseInt(ftData ? (ftData['ftsize'] ?? '0') : '0', 10);
 
     if (!ftPort) {
       throw new BridgeError('Failed to get file transfer port', 'FT_PORT_MISSING', 500);
@@ -834,7 +768,7 @@ export class TS3QueryClient extends EventEmitter {
       reject(new ConnectionError(
         `Connection failed: ${error.message}`,
         this.config.host,
-        this.config.queryPort,
+        (this.config.queryPort ?? 10011),
         true
       ));
     }
@@ -886,7 +820,7 @@ export class TS3QueryClient extends EventEmitter {
       if (welcome) {
         this.serverVersion = welcome.version;
         this.serverBuild = welcome.build;
-        logger.info('TeamSpeak server detected', welcome);
+        logger.info({ version: welcome.version, build: welcome.build, serverName: welcome.serverName }, 'TeamSpeak server detected');
         return;
       }
     }
@@ -936,9 +870,11 @@ export class TS3QueryClient extends EventEmitter {
     const index = this.commandQueue.findIndex(p => this.commandQueue.indexOf(p) === id - 1);
     if (index >= 0) {
       const pending = this.commandQueue[index];
-      clearTimeout(pending.timeout);
-      pending.reject(new BridgeError('Command cancelled', 'COMMAND_CANCELLED', 499));
-      this.commandQueue.splice(index, 1);
+      if (pending) {
+        clearTimeout(pending.timeout);
+        pending.reject(new BridgeError('Command cancelled', 'COMMAND_CANCELLED', 499));
+        this.commandQueue.splice(index, 1);
+      }
     }
   }
 
@@ -955,31 +891,35 @@ export class TS3QueryClient extends EventEmitter {
 
     switch (event.reasonid) {
       case 0: // Client connected
-        tsEventEmitter.emit('client:connect', event);
+        tsEventEmitter.emit('client:connect', event as unknown as TS3ClientConnectEvent | TS5ClientConnectEvent);
         break;
 
       case 1:
       case 2:
       case 3: // Client disconnected
-        tsEventEmitter.emit('client:disconnect', event);
+        tsEventEmitter.emit('client:disconnect', event as unknown as TS3ClientDisconnectEvent | TS5ClientDisconnectEvent);
         break;
 
       case 4: // Client moved
-        tsEventEmitter.emit('client:move', event);
+        tsEventEmitter.emit('client:move', event as unknown as TS3ClientMoveEvent | TS5ClientMoveEvent);
         break;
 
       case 5: // Client talking state changed
-        tsEventEmitter.emit('client:talk', event);
+        tsEventEmitter.emit('client:talk', event as unknown as TS3ClientTalkEvent | TS5ClientTalkEvent);
         break;
 
       case 6: // Text message
-        tsEventEmitter.emit('chat:message', event);
+        tsEventEmitter.emit('chat:message', event as unknown as TS3TextMessageEvent | TS5TextMessageEvent);
         break;
 
       case 7: // Channel created
+        tsEventEmitter.emit('channel:create', event as unknown as TS3ChannelCreateEvent);
+        break;
       case 8: // Channel deleted
+        tsEventEmitter.emit('channel:delete', event as unknown as TS3ChannelDeleteEvent);
+        break;
       case 9: // Channel updated
-        tsEventEmitter.emit('channel:update', event);
+        tsEventEmitter.emit('channel:update', event as unknown as TS3ChannelUpdateEvent);
         break;
     }
   }
@@ -1065,7 +1005,7 @@ export class TS3QueryClient extends EventEmitter {
     if (this.state === 'connecting' || this.state === 'connected') {
       logger.warn({
       host: this.config.host,
-      port: this.config.queryPort,
+      port: (this.config.queryPort ?? 10011) ?? 10011,
     }, 'Already connecting or connected');
       return;
     }
@@ -1078,7 +1018,7 @@ export class TS3QueryClient extends EventEmitter {
       this.socket = createConnection(
         {
           host: this.config.host,
-          port: this.config.queryPort,
+          port: (this.config.queryPort ?? 10011) ?? 10011,
           timeout: 10000,
         },
         async () => {
@@ -1102,7 +1042,7 @@ export class TS3QueryClient extends EventEmitter {
           reject(new ConnectionError(
             'Connection timeout',
             this.config.host,
-            this.config.queryPort,
+            (this.config.queryPort ?? 10011),
             true
           ));
         }

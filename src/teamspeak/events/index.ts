@@ -45,10 +45,10 @@ export interface TSEventMap {
   'client:talk': [TS3ClientTalkEvent | TS5ClientTalkEvent];
   'client:update': [TSClient];
 
-  // Channel events
-  'channel:create': [TSChannel];
-  'channel:delete': [string]; // channelId
-  'channel:update': [TSChannel];
+  // Channel events (raw TeamSpeak 3 events)
+  'channel:create': [TS3ChannelCreateEvent];
+  'channel:delete': [TS3ChannelDeleteEvent];
+  'channel:update': [TS3ChannelUpdateEvent];
   'channel:move': [string, string, string]; // channelId, oldParentId, newParentId
 
   // Chat events
@@ -58,7 +58,7 @@ export interface TSEventMap {
   'server:update': [Record<string, unknown>];
 
   // Raw events
-  'raw:notify': [TS3ClientConnectEvent | TS3ClientDisconnectEvent | TS3ClientMoveEvent | TS3ClientTalkEvent | TS3TextMessageEvent];
+  'raw:notify': [TS3ClientConnectEvent | TS3ClientDisconnectEvent | TS3ClientMoveEvent | TS3ClientTalkEvent | TS3TextMessageEvent | TS3ChannelCreateEvent | TS3ChannelDeleteEvent | TS3ChannelUpdateEvent];
   'raw:data': [string];
 }
 

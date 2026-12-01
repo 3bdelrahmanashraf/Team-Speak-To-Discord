@@ -101,9 +101,10 @@ export function parseQueryResponse(raw: string): TS3QueryResponse {
       // Parse error line: error id=0 msg=ok
       const errorMatch = line.match(/error id=(\d+) msg=(.+)/);
       if (errorMatch) {
+        const msg = (errorMatch[2] ?? '') as string;
         result.error = {
-          id: parseInt(errorMatch[1], 10),
-          msg: unescapeTSValue(errorMatch[2] ?? ''),
+          id: parseInt((errorMatch[1] ?? '0') as string, 10),
+          msg: unescapeTSValue(msg),
         };
       }
     } else if (line.startsWith('notify')) {
@@ -253,62 +254,63 @@ export function parseNotifyLine(line: string): TS3ServerEvent | null {
   if (!data) return null;
 
   // Map event type to specific event
+  // Use bracket notation for index signature access and cast through unknown for type conversions
   switch (eventType) {
     case 'cliententerview':
       return {
         ...data,
         reasonid: 0,
         type: 'cliententerview',
-      } as TS3ClientConnectEvent;
+      } as unknown as TS3ClientConnectEvent;
 
     case 'clientleftview':
       return {
         ...data,
-        reasonid: parseInt(data.reasonid || '0', 10),
+        reasonid: parseInt((data['reasonid'] as string) || '0', 10),
         type: 'clientleftview',
-      } as TS3ClientDisconnectEvent;
+      } as unknown as TS3ClientDisconnectEvent;
 
     case 'clientmoved':
       return {
         ...data,
         reasonid: 4,
         type: 'clientmoved',
-      } as TS3ClientMoveEvent;
+      } as unknown as TS3ClientMoveEvent;
 
     case 'clientupdated':
-      if (data.client_is_talking !== undefined) {
+      if ((data['client_is_talking'] as string) !== undefined) {
         return {
           ...data,
           reasonid: 5,
           type: 'clientupdated',
-        } as TS3ClientTalkEvent;
+        } as unknown as TS3ClientTalkEvent;
       }
       return {
         ...data,
         reasonid: 5,
         type: 'clientupdated',
-      } as TS3ServerEvent;
+      } as unknown as TS3ServerEvent;
 
     case 'textmessage':
       return {
         ...data,
         reasonid: 6,
         type: 'textmessage',
-      } as TS3TextMessageEvent;
+      } as unknown as TS3TextMessageEvent;
 
     case 'channelcreated':
       return {
         ...data,
         reasonid: 7,
         type: 'channelcreated',
-      } as TS3ChannelCreateEvent;
+      } as unknown as TS3ChannelCreateEvent;
 
     case 'channeldeleted':
       return {
         ...data,
         reasonid: 8,
         type: 'channeldeleted',
-      } as TS3ChannelDeleteEvent;
+      } as unknown as TS3ChannelDeleteEvent;
 
     case 'channelupdated':
     case 'channeldescriptionchanged':
@@ -316,14 +318,14 @@ export function parseNotifyLine(line: string): TS3ServerEvent | null {
         ...data,
         reasonid: 9,
         type: 'channelupdated',
-      } as TS3ChannelUpdateEvent;
+      } as unknown as TS3ChannelUpdateEvent;
 
     default:
       return {
         ...data,
         reasonid: 0,
         type: eventType,
-      } as TS3ServerEvent;
+      } as unknown as TS3ServerEvent;
   }
 }
 
@@ -349,8 +351,8 @@ export function parseWelcomeMessage(line: string): { version: string; build: num
   if (!match) return null;
 
   return {
-    version: match[1],
-    build: parseInt(match[2], 10),
+    version: match[1] ?? '',
+    build: parseInt(match[2] ?? '0', 10),
     serverName: '', // Not in welcome message
   };
 }
