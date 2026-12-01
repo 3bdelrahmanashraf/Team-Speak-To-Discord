@@ -13,6 +13,9 @@ import type {
   TS3ClientMoveEvent,
   TS3ClientTalkEvent,
   TS3TextMessageEvent,
+  TS3ChannelCreateEvent,
+  TS3ChannelDeleteEvent,
+  TS3ChannelUpdateEvent,
   TS5Event,
   TS5ClientConnectEvent,
   TS5ClientDisconnectEvent,
@@ -63,26 +66,7 @@ export interface TSEventMap {
 // Typed Event Emitter
 // ============================================================================
 
-export class TSEventEmitter extends EventEmitter<{
-  'connection:state': (state: TSConnectionState, status: TSConnectionStatus) => void;
-  'connection:ready': (status: TSConnectionStatus) => void;
-  'connection:error': (error: Error, status: TSConnectionStatus) => void;
-  'connection:reconnecting': (attempt: number, maxAttempts: number) => void;
-  'connection:closed': (wasClean: boolean) => void;
-  'client:connect': (event: TS3ClientConnectEvent | TS5ClientConnectEvent) => void;
-  'client:disconnect': (event: TS3ClientDisconnectEvent | TS5ClientDisconnectEvent) => void;
-  'client:move': (event: TS3ClientMoveEvent | TS5ClientMoveEvent) => void;
-  'client:talk': (event: TS3ClientTalkEvent | TS5ClientTalkEvent) => void;
-  'client:update': (client: TSClient) => void;
-  'channel:create': (channel: TSChannel) => void;
-  'channel:delete': (channelId: string) => void;
-  'channel:update': (channel: TSChannel) => void;
-  'channel:move': (channelId: string, oldParentId: string, newParentId: string) => void;
-  'chat:message': (event: TS3TextMessageEvent | TS5TextMessageEvent) => void;
-  'server:update': (data: Record<string, unknown>) => void;
-  'raw:notify': (event: TS3ClientConnectEvent | TS3ClientDisconnectEvent | TS3ClientMoveEvent | TS3ClientTalkEvent | TS3TextMessageEvent) => void;
-  'raw:data': (data: string) => void;
-}> {
+export class TSEventEmitter extends EventEmitter<TSEventMap> {
   constructor() {
     super();
     this.setMaxListeners(100);
@@ -113,15 +97,15 @@ export function isTextMessageEvent(event: TS3ServerEvent): event is TS3TextMessa
   return event.reasonid === 6 && 'msg' in event;
 }
 
-export function isChannelCreateEvent(event: TS3ServerEvent): event is { type: 'channelcreated'; cid: string } {
+export function isChannelCreateEvent(event: TS3ServerEvent): event is TS3ChannelCreateEvent {
   return event.reasonid === 7;
 }
 
-export function isChannelDeleteEvent(event: TS3ServerEvent): event is { type: 'channeldeleted'; cid: string } {
+export function isChannelDeleteEvent(event: TS3ServerEvent): event is TS3ChannelDeleteEvent {
   return event.reasonid === 8;
 }
 
-export function isChannelUpdateEvent(event: TS3ServerEvent): event is { type: 'channelupdated'; cid: string } {
+export function isChannelUpdateEvent(event: TS3ServerEvent): event is TS3ChannelUpdateEvent {
   return event.reasonid === 9;
 }
 
@@ -154,7 +138,12 @@ export function createClientDisconnectEvent(
 export function createClientMoveEvent(
   platform: 'ts3' | 'ts5',
   data: { clid: string; fromCid: string; toCid: string } | TS5ClientMoveEvent
-): { clid: string; fromCid: string; toCid: string } | TS5ClientMoveEvent {
+): { clid: string; fromCid: string; toCid: string; platform: 'ts3' | 'ts5'; timestamp: number } | TS5ClientMoveEvent {
+  if ('clientId' in data) {
+    // TS5 event - don't add platform/timestamp as it breaks the type
+    return data as TS5ClientMoveEvent;
+  }
+  // TS3 event - add platform and timestamp
   return {
     ...data,
     platform,

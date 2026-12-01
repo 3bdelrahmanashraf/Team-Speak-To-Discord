@@ -1049,11 +1049,11 @@ export class TS3QueryClient extends EventEmitter {
       const response = await this.sendCommand('whoami');
       if (response.error.id === 0 && response.data?.length) {
         const whoami = response.data[0] as Record<string, string>;
-        this.clientId = whoami.client_id || '';
+        this.clientId = whoami['client_id'] || '';
       }
 
       this.setState('connected');
-      logger.info({ error }, 'TeamSpeak 3 Query initialization complete');
+      logger.info({}, 'TeamSpeak 3 Query initialization complete');
     } catch (error) {
       logger.error({}, 'Initialization failed');
       throw error;

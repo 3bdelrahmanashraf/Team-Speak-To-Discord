@@ -33,5 +33,10 @@
     },
     "typeRoots": ["./node_modules/@types", "./src/types"]
   },
-  "exclude": ["node_modules", "dist", "tests", "scripts", "**/*.test.ts", "**/*.spec.ts", "src/bridge/chat/**", "src/discord/**", "src/teamspeak/**", "src/shared/config/**", "src/shared/utils/**", "src/web/**", "src/bot/**"]
+  "include": [
+    "src/bridge/**/*",
+    "src/shared/**/*",
+    "src/index.ts"
+  ],
+  "exclude": ["node_modules", "dist", "tests", "scripts", "**/*.test.ts", "**/*.spec.ts", "src/bridge/chat/**"]
 }

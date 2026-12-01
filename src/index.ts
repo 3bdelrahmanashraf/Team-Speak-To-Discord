@@ -17,4 +17,4 @@ export function createBridgeCore(config: any) {
   return bridgeCore;
 }
 
-export { registerBuiltinCommands, bridgeCore, TS3QueryClient, TS5WebSocketClient, DiscordClient };
+export { bridgeCore };

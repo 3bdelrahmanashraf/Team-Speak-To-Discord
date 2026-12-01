@@ -22,6 +22,7 @@ export type {
 export interface TS3QueryConfig {
   host: string;
   port: number;
+  queryPort?: number;
   username: string;
   password: string;
   serverId: number;

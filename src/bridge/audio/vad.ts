@@ -45,6 +45,7 @@ async function loadSileroVAD(): Promise<void> {
   try {
     // Try to load from @silero/vad or use the official Silero VAD via ONNX
     // For now, we'll use a simple WebAssembly-based approach or fallback
+    // @ts-expect-error - Optional dependency, may not be installed
     const silero = await import('@silero/vad');
     SileroModule = silero;
 

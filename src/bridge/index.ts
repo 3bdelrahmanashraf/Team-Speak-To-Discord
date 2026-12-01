@@ -234,15 +234,10 @@ export class BridgeCore extends EventEmitter {
 
     // Forward TS events to bridge core
     const { tsEventEmitter } = await import('../teamspeak/events/index.js');
-    // @ts-expect-error - EventEmitter type inference issue with string literal event names
     tsEventEmitter.on('client:connect', (event: any) => { void this.emit('ts:client:connect', event); });
-    // @ts-expect-error - EventEmitter type inference issue with string literal event names
     tsEventEmitter.on('client:disconnect', (event: any) => { void this.emit('ts:client:disconnect', event); });
-    // @ts-expect-error - EventEmitter type inference issue with string literal event names
     tsEventEmitter.on('client:move', (event: any) => { void this.emit('ts:client:move', event); });
-    // @ts-expect-error - EventEmitter type inference issue with string literal event names
     tsEventEmitter.on('client:talk', (event: any) => { void this.emit('ts:client:talk', event); });
-    // @ts-expect-error - EventEmitter type inference issue with string literal event names
     tsEventEmitter.on('chat:message', (event: any) => { void this.emit('ts:chat:message', event); });
 
     await this.teamspeakClient.connect();

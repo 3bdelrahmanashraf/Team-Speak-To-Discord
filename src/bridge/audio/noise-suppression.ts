@@ -48,6 +48,7 @@ type RNNoiseModuleType = {
 async function loadRNNoise(): Promise<boolean> {
   try {
     // Try to load rnnoise-wasm - if not available, use fallback
+    // @ts-expect-error - Optional dependency, may not be installed
     const mod = await import('rnnoise-wasm').catch(() => null);
     if (!mod) {
       logger.debug({}, 'RNNoise package not available, using fallback');
