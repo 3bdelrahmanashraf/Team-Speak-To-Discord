@@ -14,6 +14,8 @@
 
 </div>
 
+> ⚠️ **Node.js 20+ Required** — This project requires Node.js 20.0.0 or higher. Node.js 18 and below are **not supported** due to dependencies requiring native modules and modern JavaScript features. Use `nvm install 20` or install from [nodejs.org](https://nodejs.org/).
+
 > A high-performance, feature-rich bridge that seamlessly connects **TeamSpeak 3/5** with **Discord**, enabling bidirectional audio streaming, text chat synchronization, and advanced community management features.
 
 ---
