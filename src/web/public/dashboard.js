@@ -1494,11 +1494,11 @@ const ui = {
 // ==========================================================================
 
 document.addEventListener('DOMContentLoaded', async () => {
-  // Initialize theme first
-  themeManager.init();
-
-  // Initialize UI
+  // Initialize UI first (caches DOM elements)
   ui.init();
+
+  // Initialize theme (uses cached elements)
+  themeManager.init();
 
   // Initialize charts
   charts.init();
