@@ -256,7 +256,7 @@ async function setupConfiguration(): Promise<void> {
   console.log();
   printInfo(`${colorize('Web Dashboard Configuration', 'magenta')}`);
   const dashboardEnabled = await promptConfirm('Enable Web Dashboard?', true);
-  const dashboardPort = dashboardEnabled ? await promptInput('Dashboard Port', '3000') : '3000';
+  const dashboardPort = dashboardEnabled ? await promptInput('Dashboard Port', '6655') : '6655';
 
   // Generate .env file
   const envContent = `# TeamSpeak to Discord Bridge Configuration
@@ -421,7 +421,7 @@ ${platform === 'win32' ? `     ${colorize('start.bat', 'cyan')}        # Windows
      ${colorize('npm run dev', 'cyan')}       # Development mode with hot reload
      ${colorize('docker compose up -d', 'cyan')}  # Docker deployment
 
-  3. Access Web Dashboard (if enabled): ${colorize('http://localhost:3000', 'cyan')}
+  3. Access Web Dashboard (if enabled): ${colorize('http://localhost:6655', 'cyan')}
 
 ${colorize('Useful Commands:', 'bright')}
   ${colorize('npm run dev', 'cyan')}           # Development mode

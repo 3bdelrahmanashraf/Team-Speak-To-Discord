@@ -296,11 +296,11 @@ setup_configuration() {
     echo
     if [[ ! $REPLY =~ ^[Nn]$ ]]; then
         WEB_DASHBOARD_ENABLED="true"
-        read -p "Dashboard Port [3000]: " WEB_DASHBOARD_PORT
-        WEB_DASHBOARD_PORT=${WEB_DASHBOARD_PORT:-3000}
+        read -p "Dashboard Port [6655]: " WEB_DASHBOARD_PORT
+        WEB_DASHBOARD_PORT=${WEB_DASHBOARD_PORT:-6655}
     else
         WEB_DASHBOARD_ENABLED="false"
-        WEB_DASHBOARD_PORT="3000"
+        WEB_DASHBOARD_PORT="6655"
     fi
 
     # Generate .env
@@ -418,7 +418,7 @@ EOF
     echo -e "     ${CYAN}cd ${INSTALL_DIR} && npm run dev${NC}       # Development mode"
     echo -e "     ${CYAN}cd ${INSTALL_DIR} && docker compose up -d${NC}  # Docker deployment"
     echo
-    echo -e "  3. Access Web Dashboard: ${CYAN}http://localhost:3000${NC}"
+    echo -e "  3. Access Web Dashboard: ${CYAN}http://localhost:6655${NC}"
     echo
     echo -e "${BOLD}Useful Commands:${NC}"
     echo -e "  ${CYAN}npm run dev${NC}           # Development mode"

@@ -265,10 +265,10 @@ function Setup-Configuration {
     $dashboardEnabled = Read-Host "Enable Web Dashboard? (Y/n)" -Default "Y"
     if ($dashboardEnabled -match '^[Yy]$') {
         $webDashboardEnabled = "true"
-        $dashboardPort = Read-Host "Dashboard Port" -Default "3000"
+        $dashboardPort = Read-Host "Dashboard Port" -Default "6655"
     } else {
         $webDashboardEnabled = "false"
-        $dashboardPort = "3000"
+        $dashboardPort = "6655"
     }
 
     # Generate .env
@@ -411,7 +411,7 @@ function Write-Completion {
     Write-Host "     ${Cyan}cd $InstallDir && npm run dev${Reset}       # Development mode"
     Write-Host "     ${Cyan}cd $InstallDir && docker compose up -d${Reset}  # Docker deployment"
     Write-Host ""
-    Write-Host "  3. Access Web Dashboard: ${Cyan}http://localhost:3000${Reset}"
+    Write-Host "  3. Access Web Dashboard: ${Cyan}http://localhost:6655${Reset}"
     Write-Host ""
     Write-Host "${Bold}Useful Commands:${Reset}"
     Write-Host "  ${Cyan}npm run dev${NC}           # Development mode"

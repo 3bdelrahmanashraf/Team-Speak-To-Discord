@@ -45,7 +45,7 @@ RUN mkdir -p /app/data /app/logs && \
 
 USER nodejs
 
-EXPOSE 3000
+EXPOSE 6655
 
 ENV NODE_ENV=production
 

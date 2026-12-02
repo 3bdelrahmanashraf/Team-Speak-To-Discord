@@ -8,7 +8,7 @@ The TeamSpeak to Discord Bridge provides several APIs for integration and extens
 
 ### Base URL
 ```
-http://localhost:3000/api/v1
+http://localhost:6655/api/v1
 ```
 
 ### Authentication
@@ -121,7 +121,7 @@ Returns Prometheus-format metrics.
 
 ### Connection
 ```javascript
-const ws = new WebSocket('ws://localhost:3000/ws');
+const ws = new WebSocket('ws://localhost:6655/ws');
 ```
 
 ### Messages

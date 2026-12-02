@@ -6,7 +6,7 @@ Run these commands to diagnose common issues:
 
 ```bash
 # Check bridge status
-curl http://localhost:3000/health
+curl http://localhost:6655/health
 
 # Check logs
 docker compose logs -f bridge
@@ -384,13 +384,13 @@ SELECT * FROM role_mappings WHERE sync_enabled=true;
 WEB_DASHBOARD_ENABLED=true
 
 # Check port
-WEB_DASHBOARD_PORT=3000
+WEB_DASHBOARD_PORT=6655
 
 # Check binding
 WEB_DASHBOARD_HOST=0.0.0.0
 
 # Check CORS
-WEB_DASHBOARD_CORS_ORIGINS=http://localhost:3000,https://yourdomain.com
+WEB_DASHBOARD_CORS_ORIGINS=http://localhost:6655,https://yourdomain.com
 ```
 
 ### OAuth Not Working

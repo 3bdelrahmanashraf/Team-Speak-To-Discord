@@ -85,9 +85,9 @@
   },
   "webDashboard": {
     "enabled": true,
-    "port": 3000,
+    "port": 6655,
     "host": "0.0.0.0",
-    "corsOrigins": ["http://localhost:3000"]
+    "corsOrigins": ["http://localhost:6655"]
   },
   "environment": "development"
 }

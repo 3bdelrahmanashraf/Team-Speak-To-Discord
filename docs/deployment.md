@@ -78,7 +78,7 @@ services:
           memory: 512M
           cpus: '0.5'
     healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/health', (r) => { if (r.statusCode !== 200) process.exit(1) })"]
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:6655/health', (r) => { if (r.statusCode !== 200) process.exit(1) })"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -248,7 +248,7 @@ spec:
       - name: bridge
         image: ghcr.io/3bdelrahmanashraf/team-speak-to-discord:latest
         ports:
-        - containerPort: 3000
+        - containerPort: 6655
         envFrom:
         - secretRef:
             name: bridge-secrets
@@ -264,13 +264,13 @@ spec:
         livenessProbe:
           httpGet:
             path: /health
-            port: 3000
+            port: 6655
           initialDelaySeconds: 40
           periodSeconds: 30
         readinessProbe:
           httpGet:
             path: /health
-            port: 3000
+            port: 6655
           initialDelaySeconds: 10
           periodSeconds: 10
 ---
@@ -282,7 +282,7 @@ spec:
   selector:
     app: teamspeak-discord-bridge
   ports:
-  - port: 3000
+  - port: 6655
     targetPort: 3000
   type: ClusterIP
 ---
@@ -293,7 +293,7 @@ metadata:
 data:
   NODE_ENV: "production"
   WEB_DASHBOARD_ENABLED: "true"
-  WEB_DASHBOARD_PORT: "3000"
+  WEB_DASHBOARD_PORT: "6655"
   BRIDGE_LOG_LEVEL: "info"
 ---
 apiVersion: v1
@@ -372,7 +372,7 @@ server {
 
     # Dashboard
     location / {
-        proxy_pass http://localhost:3000;
+        proxy_pass http://localhost:6655;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection 'upgrade';
@@ -385,7 +385,7 @@ server {
 
     # WebSocket for real-time updates
     location /ws {
-        proxy_pass http://localhost:3000;
+        proxy_pass http://localhost:6655;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
@@ -429,7 +429,7 @@ sudo systemctl enable certbot.timer
 scrape_configs:
   - job_name: 'teamspeak-discord-bridge'
     static_configs:
-      - targets: ['localhost:3000']
+      - targets: ['localhost:6655']
 ```
 
 ### Health Check Endpoint

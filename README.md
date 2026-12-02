@@ -246,7 +246,7 @@ A dedicated web-based administration panel provides full configuration without e
 | **Configuration UI** | Visual bridge settings (no file editing needed) |
 | **Alerts** | Discord webhook notifications for issues |
 
-**Access:** Available at `http://localhost:3000` (configurable via `WEB_DASHBOARD_PORT`)
+**Access:** Available at `http://localhost:6655` (configurable via `WEB_DASHBOARD_PORT`)
 
 ---
 
