@@ -5,13 +5,14 @@
 
 import Fastify from 'fastify';
 import { createLogger } from '../shared/utils/logger.js';
-import { configManager } from '../config/index.js';
+import { configManager, getTeamSpeakConfig, getDiscordConfig, getAudioConfig, getChatConfig, getUserConfig, getBridgeConfig, getDatabaseConfig, getRedisConfig, getWebDashboardConfig } from '../shared/config/index.js';
 import { bridgeCore } from '../bridge/index.js';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer } from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { resolve } from 'node:path';
+import '@fastify/cookie';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -68,7 +69,7 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
   // Session cookie
   await fastify.register(import('@fastify/cookie'), {
     secret: configManager.get().environment.nodeEnv === 'production'
-      ? process.env.SESSION_SECRET
+      ? process.env['SESSION_SECRET']
       : 'dev-secret-change-in-production',
     hook: 'onRequest',
   });
@@ -166,7 +167,7 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
       // Set cookie
       reply.setCookie('session_id', sessionId, {
         httpOnly: true,
-        secure: config.environment.nodeEnv === 'production',
+        secure: configManager.get().environment.nodeEnv === 'production',
         sameSite: 'lax',
         maxAge: 60 * 60 * 24 * 7, // 7 days
         path: '/',
@@ -181,7 +182,7 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
 
   // Logout
   fastify.get('/auth/logout', async (request, reply) => {
-    const sessionId = request.cookies.session_id;
+    const sessionId = request.cookies['session_id'];
     if (sessionId) {
       sessions.delete(sessionId);
     }
@@ -191,7 +192,7 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
 
   // Auth middleware
   const authenticate = async (request: Fastify.FastifyRequest, reply: Fastify.FastifyReply) => {
-    const sessionId = request.cookies.session_id;
+    const sessionId = request.cookies['session_id'];
     if (!sessionId) {
       return reply.redirect('/auth/discord');
     }
@@ -314,45 +315,56 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
   // Config management API
   fastify.get('/api/config', { preHandler: authenticate }, async (request, reply) => {
     const config = configManager.get();
+    const tsConfig = getTeamSpeakConfig(config);
+    const discordConfig = getDiscordConfig(config);
+    const audioConfig = getAudioConfig(config);
+    const chatConfig = getChatConfig(config);
+    const userConfig = getUserConfig(config);
+    const bridgeConfig = getBridgeConfig(config);
+    const dbConfig = getDatabaseConfig(config);
+    const redisConfig = getRedisConfig(config);
+    const webConfig = getWebDashboardConfig(config);
+    const envConfig = config.environment;
+
     // Return sanitized config (without sensitive values)
     return {
       discord: {
-        clientId: config.discord.clientId,
-        guildId: config.discord.guildId,
-        intents: config.discord.intents,
+        clientId: discordConfig.clientId,
+        guildId: discordConfig.guildId,
+        intents: discordConfig.intents,
       },
       teamspeak: {
-        host: config.teamspeak.host,
-        queryPort: config.teamspeak.queryPort,
-        username: config.teamspeak.username,
-        serverId: config.teamspeak.serverId,
-        nickname: config.teamspeak.nickname,
-        useTS5: config.teamspeak.useTS5,
-        ts5WebsocketPort: config.teamspeak.ts5WebsocketPort,
-        reconnectInterval: config.teamspeak.reconnectInterval,
-        maxReconnectAttempts: config.teamspeak.maxReconnectAttempts,
+        host: tsConfig.host,
+        queryPort: tsConfig.queryPort,
+        username: tsConfig.username,
+        serverId: tsConfig.serverId,
+        nickname: tsConfig.nickname,
+        useTS5: tsConfig.useTS5,
+        ts5WebsocketPort: tsConfig.ts5WebsocketPort,
+        reconnectInterval: tsConfig.reconnectInterval,
+        maxReconnectAttempts: tsConfig.maxReconnectAttempts,
       },
-      audio: config.audio,
-      chat: config.chat,
-      user: config.user,
-      bridge: config.bridge,
+      audio: audioConfig,
+      chat: chatConfig,
+      user: userConfig,
+      bridge: bridgeConfig,
       database: {
-        url: config.database.url,
-        poolSize: config.database.poolSize,
-        ssl: config.database.ssl,
+        url: dbConfig.url,
+        poolSize: dbConfig.poolSize,
+        ssl: dbConfig.ssl,
       },
       redis: {
-        url: config.redis.url,
-        keyPrefix: config.redis.keyPrefix,
-        connectionTimeout: config.redis.connectionTimeout,
+        url: redisConfig.url,
+        keyPrefix: redisConfig.keyPrefix,
+        connectionTimeout: redisConfig.connectionTimeout,
       },
       webDashboard: {
-        enabled: config.webDashboard.enabled,
-        port: config.webDashboard.port,
-        host: config.webDashboard.host,
-        corsOrigins: config.webDashboard.corsOrigins,
+        enabled: webConfig.enabled,
+        port: webConfig.port,
+        host: webConfig.host,
+        corsOrigins: webConfig.corsOrigins,
       },
-      environment: config.environment,
+      environment: envConfig,
     };
   });
 
@@ -365,12 +377,17 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
       const keys = path.split('.');
       let current: Record<string, unknown> = target;
       for (let i = 0; i < keys.length - 1; i++) {
-        if (!(keys[i] in current) || typeof current[keys[i]] !== 'object') {
-          current[keys[i]] = {};
+        const key = keys[i];
+        if (key === undefined) continue;
+        if (!(key in current) || typeof current[key] !== 'object' || current[key] === null) {
+          current[key] = {};
         }
-        current = current[keys[i]] as Record<string, unknown>;
+        current = current[key] as Record<string, unknown>;
       }
-      current[keys[keys.length - 1]] = value;
+      const lastKey = keys[keys.length - 1];
+      if (lastKey !== undefined) {
+        current[lastKey] = value;
+      }
     };
 
     // Update config object
@@ -379,7 +396,7 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
     }
 
     // Validate updated config
-    const { ConfigSchema } = await import('../../config/schema.js');
+    const { ConfigSchema } = await import('../shared/config/schema.js');
     const result = ConfigSchema.safeParse(config);
     if (!result.success) {
       return reply.status(400).send({
@@ -401,20 +418,21 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
 
   fastify.get('/api/config/schema', { preHandler: authenticate }, async (request, reply) => {
     // Return schema for UI form generation
-    const { ConfigSchema } = await import('../../config/schema.js');
-    const shape = ConfigSchema.shape;
+    const { ConfigSchema } = await import('../shared/config/schema.js');
     const getFields = (schema: any, prefix = ''): Record<string, any> => {
       const fields: Record<string, any> = {};
-      for (const [key, value] of Object.entries(schema.shape || {})) {
+      const shape = schema._def?.shape || schema.shape || {};
+      for (const [key, value] of Object.entries(shape) as [string, any][]) {
         const fullPath = prefix ? `${prefix}.${key}` : key;
-        if (value._def?.typeName === 'ZodObject') {
+        const def = value._def;
+        if (def?.typeName === 'ZodObject') {
           Object.assign(fields, getFields(value, fullPath));
         } else {
           fields[fullPath] = {
-            type: value._def?.typeName || 'unknown',
-            required: !value.isOptional?.(),
-            default: value._def?.defaultValue?.(),
-            description: value._def?.description,
+            type: def?.typeName || 'unknown',
+            required: !def?.isOptional?.(),
+            default: def?.defaultValue?.(),
+            description: def?.description,
           };
         }
       }
@@ -431,14 +449,14 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
   // Start server
   try {
     await fastify.listen({ port: webConfig.port, host: webConfig.host });
-    logger.info({ error }, `Web dashboard started on http://${webConfig.host}:${webConfig.port}`);
+    logger.info({ port: webConfig.port, host: webConfig.host }, `Web dashboard started on http://${webConfig.host}:${webConfig.port}`);
 
     // Set up WebSocket server for real-time updates
     setupWebSocket(fastify.server);
 
     return fastify;
   } catch (error) {
-    logger.error({}, 'Failed to start web server');
+    logger.error({ err: error }, 'Failed to start web server');
     throw error;
   }
 }

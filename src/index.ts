@@ -1,7 +1,9 @@
 /**
- * TeamSpeak to Discord Bridge - Main Exports (Core modules only)
- * Note: TeamSpeak and Discord modules are excluded from build due to TypeScript complexity
+ * TeamSpeak to Discord Bridge - Main Exports
  */
+
+// Discord
+export { createDiscordClient, DiscordClient, registerBuiltinCommands } from './discord/index.js';
 
 // Bridge
 export * from './bridge/index.js';
@@ -10,7 +12,7 @@ export * from './bridge/index.js';
 export * from './shared/types/index.js';
 export * from './shared/utils/errors.js';
 
-// Factory functions (core only)
+// Factory functions
 import { bridgeCore } from './bridge/index.js';
 
 export function createBridgeCore(config: any) {

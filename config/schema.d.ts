@@ -33,28 +33,28 @@ export declare const TeamSpeakConfigSchema: z.ZodObject<{
     maxReconnectAttempts: z.ZodDefault<z.ZodNumber>;
 }, "strip", z.ZodTypeAny, {
     host: string;
-    queryPort: number;
     username: string;
     password: string;
     serverId: number;
     nickname: string;
-    useTS5: boolean;
     reconnectInterval: number;
     maxReconnectAttempts: number;
+    queryPort: number;
+    useTS5: boolean;
     sshPort?: number | undefined;
     ts5WebsocketPort?: number | undefined;
 }, {
     host: string;
     username: string;
     password: string;
-    queryPort?: number | undefined;
-    sshPort?: number | undefined;
     serverId?: number | undefined;
     nickname?: string | undefined;
-    useTS5?: boolean | undefined;
-    ts5WebsocketPort?: number | undefined;
     reconnectInterval?: number | undefined;
     maxReconnectAttempts?: number | undefined;
+    queryPort?: number | undefined;
+    sshPort?: number | undefined;
+    useTS5?: boolean | undefined;
+    ts5WebsocketPort?: number | undefined;
 }>;
 export declare const AudioConfigSchema: z.ZodObject<{
     quality: z.ZodDefault<z.ZodEnum<["low", "medium", "high", "ultra"]>>;
@@ -81,7 +81,7 @@ export declare const AudioConfigSchema: z.ZodObject<{
     noiseSuppressionLevel: number;
     jitterBufferMs: number;
     adaptiveBitrate: boolean;
-    opusApplication: "voip" | "audio" | "restricted-lowdelay";
+    opusApplication: "audio" | "voip" | "restricted-lowdelay";
 }, {
     quality?: "low" | "medium" | "high" | "ultra" | undefined;
     bitrate?: number | undefined;
@@ -94,7 +94,7 @@ export declare const AudioConfigSchema: z.ZodObject<{
     noiseSuppressionLevel?: number | undefined;
     jitterBufferMs?: number | undefined;
     adaptiveBitrate?: boolean | undefined;
-    opusApplication?: "voip" | "audio" | "restricted-lowdelay" | undefined;
+    opusApplication?: "audio" | "voip" | "restricted-lowdelay" | undefined;
 }>;
 export declare const ChatConfigSchema: z.ZodObject<{
     syncEnabled: z.ZodDefault<z.ZodBoolean>;
@@ -110,24 +110,24 @@ export declare const ChatConfigSchema: z.ZodObject<{
     ignoredChannels: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
 }, "strip", z.ZodTypeAny, {
     syncEnabled: boolean;
-    syncInterval: number;
     maxMessageLength: number;
-    embedLinks: boolean;
-    embedImages: boolean;
-    showTimestamps: boolean;
     showUserBadges: boolean;
+    showTimestamps: boolean;
+    embedImages: boolean;
+    syncInterval: number;
+    embedLinks: boolean;
     threadMapping: boolean;
     mentionMapping: boolean;
     commandPrefix: string;
     ignoredChannels: string[];
 }, {
     syncEnabled?: boolean | undefined;
-    syncInterval?: number | undefined;
     maxMessageLength?: number | undefined;
-    embedLinks?: boolean | undefined;
-    embedImages?: boolean | undefined;
-    showTimestamps?: boolean | undefined;
     showUserBadges?: boolean | undefined;
+    showTimestamps?: boolean | undefined;
+    embedImages?: boolean | undefined;
+    syncInterval?: number | undefined;
+    embedLinks?: boolean | undefined;
     threadMapping?: boolean | undefined;
     mentionMapping?: boolean | undefined;
     commandPrefix?: string | undefined;
@@ -187,10 +187,10 @@ export declare const BridgeConfigSchema: z.ZodObject<{
         key?: string | undefined;
     }>;
 }, "strip", z.ZodTypeAny, {
-    syncInterval: number;
-    logLevel: "trace" | "debug" | "info" | "warn" | "error" | "fatal";
-    healthCheckInterval: number;
     maxConcurrentUsers: number;
+    healthCheckInterval: number;
+    logLevel: "trace" | "debug" | "info" | "warn" | "error" | "fatal";
+    syncInterval: number;
     rateLimit: {
         windowMs: number;
         maxRequests: number;
@@ -208,10 +208,10 @@ export declare const BridgeConfigSchema: z.ZodObject<{
         enabled?: boolean | undefined;
         key?: string | undefined;
     };
-    syncInterval?: number | undefined;
-    logLevel?: "trace" | "debug" | "info" | "warn" | "error" | "fatal" | undefined;
-    healthCheckInterval?: number | undefined;
     maxConcurrentUsers?: number | undefined;
+    healthCheckInterval?: number | undefined;
+    logLevel?: "trace" | "debug" | "info" | "warn" | "error" | "fatal" | undefined;
+    syncInterval?: number | undefined;
 }>;
 export declare const DatabaseConfigSchema: z.ZodObject<{
     url: z.ZodDefault<z.ZodString>;
@@ -260,8 +260,8 @@ export declare const WebDashboardConfigSchema: z.ZodObject<{
     }>>;
 }, "strip", z.ZodTypeAny, {
     host: string;
-    enabled: boolean;
     port: number;
+    enabled: boolean;
     corsOrigins: string[];
     sessionSecret?: string | undefined;
     discordOAuth?: {
@@ -271,8 +271,8 @@ export declare const WebDashboardConfigSchema: z.ZodObject<{
     } | undefined;
 }, {
     host?: string | undefined;
-    enabled?: boolean | undefined;
     port?: number | undefined;
+    enabled?: boolean | undefined;
     corsOrigins?: string[] | undefined;
     sessionSecret?: string | undefined;
     discordOAuth?: {
@@ -312,28 +312,28 @@ export declare const ConfigSchema: z.ZodObject<{
         maxReconnectAttempts: z.ZodDefault<z.ZodNumber>;
     }, "strip", z.ZodTypeAny, {
         host: string;
-        queryPort: number;
         username: string;
         password: string;
         serverId: number;
         nickname: string;
-        useTS5: boolean;
         reconnectInterval: number;
         maxReconnectAttempts: number;
+        queryPort: number;
+        useTS5: boolean;
         sshPort?: number | undefined;
         ts5WebsocketPort?: number | undefined;
     }, {
         host: string;
         username: string;
         password: string;
-        queryPort?: number | undefined;
-        sshPort?: number | undefined;
         serverId?: number | undefined;
         nickname?: string | undefined;
-        useTS5?: boolean | undefined;
-        ts5WebsocketPort?: number | undefined;
         reconnectInterval?: number | undefined;
         maxReconnectAttempts?: number | undefined;
+        queryPort?: number | undefined;
+        sshPort?: number | undefined;
+        useTS5?: boolean | undefined;
+        ts5WebsocketPort?: number | undefined;
     }>;
     audio: z.ZodObject<{
         quality: z.ZodDefault<z.ZodEnum<["low", "medium", "high", "ultra"]>>;
@@ -360,7 +360,7 @@ export declare const ConfigSchema: z.ZodObject<{
         noiseSuppressionLevel: number;
         jitterBufferMs: number;
         adaptiveBitrate: boolean;
-        opusApplication: "voip" | "audio" | "restricted-lowdelay";
+        opusApplication: "audio" | "voip" | "restricted-lowdelay";
     }, {
         quality?: "low" | "medium" | "high" | "ultra" | undefined;
         bitrate?: number | undefined;
@@ -373,7 +373,7 @@ export declare const ConfigSchema: z.ZodObject<{
         noiseSuppressionLevel?: number | undefined;
         jitterBufferMs?: number | undefined;
         adaptiveBitrate?: boolean | undefined;
-        opusApplication?: "voip" | "audio" | "restricted-lowdelay" | undefined;
+        opusApplication?: "audio" | "voip" | "restricted-lowdelay" | undefined;
     }>;
     chat: z.ZodObject<{
         syncEnabled: z.ZodDefault<z.ZodBoolean>;
@@ -389,24 +389,24 @@ export declare const ConfigSchema: z.ZodObject<{
         ignoredChannels: z.ZodDefault<z.ZodArray<z.ZodString, "many">>;
     }, "strip", z.ZodTypeAny, {
         syncEnabled: boolean;
-        syncInterval: number;
         maxMessageLength: number;
-        embedLinks: boolean;
-        embedImages: boolean;
-        showTimestamps: boolean;
         showUserBadges: boolean;
+        showTimestamps: boolean;
+        embedImages: boolean;
+        syncInterval: number;
+        embedLinks: boolean;
         threadMapping: boolean;
         mentionMapping: boolean;
         commandPrefix: string;
         ignoredChannels: string[];
     }, {
         syncEnabled?: boolean | undefined;
-        syncInterval?: number | undefined;
         maxMessageLength?: number | undefined;
-        embedLinks?: boolean | undefined;
-        embedImages?: boolean | undefined;
-        showTimestamps?: boolean | undefined;
         showUserBadges?: boolean | undefined;
+        showTimestamps?: boolean | undefined;
+        embedImages?: boolean | undefined;
+        syncInterval?: number | undefined;
+        embedLinks?: boolean | undefined;
         threadMapping?: boolean | undefined;
         mentionMapping?: boolean | undefined;
         commandPrefix?: string | undefined;
@@ -466,10 +466,10 @@ export declare const ConfigSchema: z.ZodObject<{
             key?: string | undefined;
         }>;
     }, "strip", z.ZodTypeAny, {
-        syncInterval: number;
-        logLevel: "trace" | "debug" | "info" | "warn" | "error" | "fatal";
-        healthCheckInterval: number;
         maxConcurrentUsers: number;
+        healthCheckInterval: number;
+        logLevel: "trace" | "debug" | "info" | "warn" | "error" | "fatal";
+        syncInterval: number;
         rateLimit: {
             windowMs: number;
             maxRequests: number;
@@ -487,10 +487,10 @@ export declare const ConfigSchema: z.ZodObject<{
             enabled?: boolean | undefined;
             key?: string | undefined;
         };
-        syncInterval?: number | undefined;
-        logLevel?: "trace" | "debug" | "info" | "warn" | "error" | "fatal" | undefined;
-        healthCheckInterval?: number | undefined;
         maxConcurrentUsers?: number | undefined;
+        healthCheckInterval?: number | undefined;
+        logLevel?: "trace" | "debug" | "info" | "warn" | "error" | "fatal" | undefined;
+        syncInterval?: number | undefined;
     }>;
     database: z.ZodObject<{
         url: z.ZodDefault<z.ZodString>;
@@ -539,8 +539,8 @@ export declare const ConfigSchema: z.ZodObject<{
         }>>;
     }, "strip", z.ZodTypeAny, {
         host: string;
-        enabled: boolean;
         port: number;
+        enabled: boolean;
         corsOrigins: string[];
         sessionSecret?: string | undefined;
         discordOAuth?: {
@@ -550,8 +550,8 @@ export declare const ConfigSchema: z.ZodObject<{
         } | undefined;
     }, {
         host?: string | undefined;
-        enabled?: boolean | undefined;
         port?: number | undefined;
+        enabled?: boolean | undefined;
         corsOrigins?: string[] | undefined;
         sessionSecret?: string | undefined;
         discordOAuth?: {
@@ -562,6 +562,25 @@ export declare const ConfigSchema: z.ZodObject<{
     }>;
     environment: z.ZodDefault<z.ZodEnum<["development", "staging", "production"]>>;
 }, "strip", z.ZodTypeAny, {
+    discord: {
+        token: string;
+        clientId: string;
+        guildId: string;
+        intents: string[];
+    };
+    teamspeak: {
+        host: string;
+        username: string;
+        password: string;
+        serverId: number;
+        nickname: string;
+        reconnectInterval: number;
+        maxReconnectAttempts: number;
+        queryPort: number;
+        useTS5: boolean;
+        sshPort?: number | undefined;
+        ts5WebsocketPort?: number | undefined;
+    };
     audio: {
         quality: "low" | "medium" | "high" | "ultra";
         bitrate: number;
@@ -574,35 +593,16 @@ export declare const ConfigSchema: z.ZodObject<{
         noiseSuppressionLevel: number;
         jitterBufferMs: number;
         adaptiveBitrate: boolean;
-        opusApplication: "voip" | "audio" | "restricted-lowdelay";
-    };
-    discord: {
-        token: string;
-        clientId: string;
-        guildId: string;
-        intents: string[];
-    };
-    teamspeak: {
-        host: string;
-        queryPort: number;
-        username: string;
-        password: string;
-        serverId: number;
-        nickname: string;
-        useTS5: boolean;
-        reconnectInterval: number;
-        maxReconnectAttempts: number;
-        sshPort?: number | undefined;
-        ts5WebsocketPort?: number | undefined;
+        opusApplication: "audio" | "voip" | "restricted-lowdelay";
     };
     chat: {
         syncEnabled: boolean;
-        syncInterval: number;
         maxMessageLength: number;
-        embedLinks: boolean;
-        embedImages: boolean;
-        showTimestamps: boolean;
         showUserBadges: boolean;
+        showTimestamps: boolean;
+        embedImages: boolean;
+        syncInterval: number;
+        embedLinks: boolean;
         threadMapping: boolean;
         mentionMapping: boolean;
         commandPrefix: string;
@@ -619,10 +619,10 @@ export declare const ConfigSchema: z.ZodObject<{
         kickSync: boolean;
     };
     bridge: {
-        syncInterval: number;
-        logLevel: "trace" | "debug" | "info" | "warn" | "error" | "fatal";
-        healthCheckInterval: number;
         maxConcurrentUsers: number;
+        healthCheckInterval: number;
+        logLevel: "trace" | "debug" | "info" | "warn" | "error" | "fatal";
+        syncInterval: number;
         rateLimit: {
             windowMs: number;
             maxRequests: number;
@@ -644,8 +644,8 @@ export declare const ConfigSchema: z.ZodObject<{
     };
     webDashboard: {
         host: string;
-        enabled: boolean;
         port: number;
+        enabled: boolean;
         corsOrigins: string[];
         sessionSecret?: string | undefined;
         discordOAuth?: {
@@ -654,8 +654,27 @@ export declare const ConfigSchema: z.ZodObject<{
             callbackUrl?: string | undefined;
         } | undefined;
     };
-    environment: "development" | "staging" | "production";
+    environment: "development" | "production" | "staging";
 }, {
+    discord: {
+        token: string;
+        clientId: string;
+        guildId: string;
+        intents?: string[] | undefined;
+    };
+    teamspeak: {
+        host: string;
+        username: string;
+        password: string;
+        serverId?: number | undefined;
+        nickname?: string | undefined;
+        reconnectInterval?: number | undefined;
+        maxReconnectAttempts?: number | undefined;
+        queryPort?: number | undefined;
+        sshPort?: number | undefined;
+        useTS5?: boolean | undefined;
+        ts5WebsocketPort?: number | undefined;
+    };
     audio: {
         quality?: "low" | "medium" | "high" | "ultra" | undefined;
         bitrate?: number | undefined;
@@ -668,35 +687,16 @@ export declare const ConfigSchema: z.ZodObject<{
         noiseSuppressionLevel?: number | undefined;
         jitterBufferMs?: number | undefined;
         adaptiveBitrate?: boolean | undefined;
-        opusApplication?: "voip" | "audio" | "restricted-lowdelay" | undefined;
-    };
-    discord: {
-        token: string;
-        clientId: string;
-        guildId: string;
-        intents?: string[] | undefined;
-    };
-    teamspeak: {
-        host: string;
-        username: string;
-        password: string;
-        queryPort?: number | undefined;
-        sshPort?: number | undefined;
-        serverId?: number | undefined;
-        nickname?: string | undefined;
-        useTS5?: boolean | undefined;
-        ts5WebsocketPort?: number | undefined;
-        reconnectInterval?: number | undefined;
-        maxReconnectAttempts?: number | undefined;
+        opusApplication?: "audio" | "voip" | "restricted-lowdelay" | undefined;
     };
     chat: {
         syncEnabled?: boolean | undefined;
-        syncInterval?: number | undefined;
         maxMessageLength?: number | undefined;
-        embedLinks?: boolean | undefined;
-        embedImages?: boolean | undefined;
-        showTimestamps?: boolean | undefined;
         showUserBadges?: boolean | undefined;
+        showTimestamps?: boolean | undefined;
+        embedImages?: boolean | undefined;
+        syncInterval?: number | undefined;
+        embedLinks?: boolean | undefined;
         threadMapping?: boolean | undefined;
         mentionMapping?: boolean | undefined;
         commandPrefix?: string | undefined;
@@ -721,10 +721,10 @@ export declare const ConfigSchema: z.ZodObject<{
             enabled?: boolean | undefined;
             key?: string | undefined;
         };
-        syncInterval?: number | undefined;
-        logLevel?: "trace" | "debug" | "info" | "warn" | "error" | "fatal" | undefined;
-        healthCheckInterval?: number | undefined;
         maxConcurrentUsers?: number | undefined;
+        healthCheckInterval?: number | undefined;
+        logLevel?: "trace" | "debug" | "info" | "warn" | "error" | "fatal" | undefined;
+        syncInterval?: number | undefined;
     };
     database: {
         url?: string | undefined;
@@ -738,8 +738,8 @@ export declare const ConfigSchema: z.ZodObject<{
     };
     webDashboard: {
         host?: string | undefined;
-        enabled?: boolean | undefined;
         port?: number | undefined;
+        enabled?: boolean | undefined;
         corsOrigins?: string[] | undefined;
         sessionSecret?: string | undefined;
         discordOAuth?: {
@@ -748,7 +748,7 @@ export declare const ConfigSchema: z.ZodObject<{
             callbackUrl?: string | undefined;
         } | undefined;
     };
-    environment?: "development" | "staging" | "production" | undefined;
+    environment?: "development" | "production" | "staging" | undefined;
 }>;
 export type DiscordConfig = z.infer<typeof DiscordConfigSchema>;
 export type TeamSpeakConfig = z.infer<typeof TeamSpeakConfigSchema>;

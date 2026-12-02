@@ -5,8 +5,48 @@
 
 import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ConfigSchema, type Config, type DiscordConfig, type TeamSpeakConfig, type AudioConfig, type ChatConfig, type UserConfig, type BridgeConfig, type DatabaseConfig, type RedisConfig, type WebDashboardConfig } from '../../config/schema.js';
+import { ConfigSchema, type Config, type DiscordConfig, type TeamSpeakConfig, type AudioConfig, type ChatConfig, type UserConfig, type BridgeConfig, type DatabaseConfig, type RedisConfig, type WebDashboardConfig, type Environment } from './schema.js';
 import { fileURLToPath } from 'node:url';
+
+// Re-export types
+export type { Config, DiscordConfig, TeamSpeakConfig, AudioConfig, ChatConfig, UserConfig, BridgeConfig, DatabaseConfig, RedisConfig, WebDashboardConfig, Environment };
+
+// Type assertion helpers for config sections
+export function getTeamSpeakConfig(config: Config): TeamSpeakConfig {
+  return config.teamspeak as TeamSpeakConfig;
+}
+
+export function getDiscordConfig(config: Config): DiscordConfig {
+  return config.discord as DiscordConfig;
+}
+
+export function getAudioConfig(config: Config): AudioConfig {
+  return config.audio as AudioConfig;
+}
+
+export function getChatConfig(config: Config): ChatConfig {
+  return config.chat as ChatConfig;
+}
+
+export function getUserConfig(config: Config): UserConfig {
+  return config.user as UserConfig;
+}
+
+export function getBridgeConfig(config: Config): BridgeConfig {
+  return config.bridge as BridgeConfig;
+}
+
+export function getDatabaseConfig(config: Config): DatabaseConfig {
+  return config.database as DatabaseConfig;
+}
+
+export function getRedisConfig(config: Config): RedisConfig {
+  return config.redis as RedisConfig;
+}
+
+export function getWebDashboardConfig(config: Config): WebDashboardConfig {
+  return config.webDashboard as WebDashboardConfig;
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = resolve(__filename, '..');
@@ -88,76 +128,76 @@ class ConfigManager {
     if (!this.config) {
       return this.load();
     }
-    return this.config;
-  }
-
-  /**
-   * Get Discord configuration
-   */
-  getDiscord(): DiscordConfig {
-    return this.get().discord;
+    return this.config as Config;
   }
 
   /**
    * Get TeamSpeak configuration
    */
   getTeamSpeak(): TeamSpeakConfig {
-    return this.get().teamspeak;
+    return (this.get().teamspeak as TeamSpeakConfig);
+  }
+
+  /**
+   * Get Discord configuration
+   */
+  getDiscord(): DiscordConfig {
+    return (this.get().discord as DiscordConfig);
   }
 
   /**
    * Get Audio configuration
    */
   getAudio(): AudioConfig {
-    return this.get().audio;
+    return (this.get().audio as AudioConfig);
   }
 
   /**
    * Get Chat configuration
    */
   getChat(): ChatConfig {
-    return this.get().chat;
+    return (this.get().chat as ChatConfig);
   }
 
   /**
    * Get User configuration
    */
   getUser(): UserConfig {
-    return this.get().user;
+    return (this.get().user as UserConfig);
   }
 
   /**
    * Get Bridge configuration
    */
   getBridge(): BridgeConfig {
-    return this.get().bridge;
+    return (this.get().bridge as BridgeConfig);
   }
 
   /**
    * Get Database configuration
    */
   getDatabase(): DatabaseConfig {
-    return this.get().database;
+    return (this.get().database as DatabaseConfig);
   }
 
   /**
    * Get Redis configuration
    */
   getRedis(): RedisConfig {
-    return this.get().redis;
+    return (this.get().redis as RedisConfig);
   }
 
   /**
    * Get Web Dashboard configuration
    */
   getWebDashboard(): WebDashboardConfig {
-    return this.get().webDashboard;
+    return (this.get().webDashboard as WebDashboardConfig);
   }
 
   /**
    * Get environment
    */
-  getEnvironment(): Config['environment'] {
+  getEnvironment(): Environment {
     return this.get().environment;
   }
 

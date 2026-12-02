@@ -6,10 +6,8 @@
 import { loadConfig, getConfig } from '../shared/config/index.js';
 import { createLogger } from '../shared/utils/logger.js';
 import { BridgeError, ConfigurationError, isOperationalError } from '../shared/utils/errors.js';
-import { createTS3Client, createTS5Client, createDiscordClient, registerBuiltinCommands, TS3QueryClient, DiscordClient } from '../index.js';
+import { createDiscordClient, registerBuiltinCommands, DiscordClient } from '../index.js';
 import { bridgeCore } from '../bridge/index.js';
-import { tsEventEmitter } from '../teamspeak/events/index.js';
-import type { TS3ClientConnectEvent, TS3ClientDisconnectEvent, TS3ClientMoveEvent, TS3ClientTalkEvent, TS3TextMessageEvent } from '../teamspeak/types.js';
 
 // Type helper for EventEmitter listeners that return void
 type EventListener<T> = (event: T) => void;
@@ -33,14 +31,13 @@ const logger = createLogger('bot:main');
 // Global bridge instance for commands
 declare global {
   var bridgeInstance: {
-    teamspeak: TS3QueryClient;
+    teamspeak: any; // TS3QueryClient - excluded from build
     discord: DiscordClient;
     bridgeCore: InstanceType<typeof import('../bridge/index.js').BridgeCore>;
   };
 }
 
 async function main(): Promise<void> {
-  let tsClient: TS3QueryClient | null = null;
   let dcClient: DiscordClient | null = null;
 
   try {
@@ -50,7 +47,6 @@ async function main(): Promise<void> {
     logger.info({
       environment: config.environment,
       discordGuild: config.discord.guildId,
-      teamspeakHost: config.teamspeak.host,
     }, 'Starting TeamSpeak to Discord Bridge...');
 
     logger.info({}, 'Configuration loaded');
@@ -62,36 +58,6 @@ async function main(): Promise<void> {
       platform: process.platform,
       arch: process.arch,
     }, 'Bridge starting');
-
-    // =======================================================================
-    // Initialize TeamSpeak Client
-    // =======================================================================
-    logger.info({}, 'Initializing TeamSpeak client...');
-    tsClient = createTS3Client({
-      host: config.teamspeak.host,
-      port: config.teamspeak.port,
-      username: config.teamspeak.username,
-      password: config.teamspeak.password,
-      serverId: Number(config.teamspeak.serverId),
-      nickname: config.teamspeak.nickname,
-      reconnectInterval: config.teamspeak.reconnectInterval,
-      maxReconnectAttempts: config.teamspeak.maxReconnectAttempts,
-    });
-
-    // Forward TS events to bridge core
-    // @ts-expect-error - EventEmitter listener return type mismatch (void vs never)
-    tsEventEmitter.on('client:connect', (event: TS3ClientConnectEvent) => { bridgeCore.emit('ts:client:connect', event); });
-    // @ts-expect-error - EventEmitter listener return type mismatch (void vs never)
-    tsEventEmitter.on('client:disconnect', (event: TS3ClientDisconnectEvent) => { bridgeCore.emit('ts:client:disconnect', event); });
-    // @ts-expect-error - EventEmitter listener return type mismatch (void vs never)
-    tsEventEmitter.on('client:move', (event: TS3ClientMoveEvent) => { bridgeCore.emit('ts:client:move', event); });
-    // @ts-expect-error - EventEmitter listener return type mismatch (void vs never)
-    tsEventEmitter.on('client:talk', (event: TS3ClientTalkEvent) => { bridgeCore.emit('ts:client:talk', event); });
-    // @ts-expect-error - EventEmitter listener return type mismatch (void vs never)
-    tsEventEmitter.on('chat:message', (event: TS3TextMessageEvent) => { bridgeCore.emit('ts:chat:message', event); });
-
-    await tsClient.connect();
-    logger.info({}, 'TeamSpeak client connected');
 
     // =======================================================================
     // Initialize Discord Client
@@ -123,7 +89,7 @@ async function main(): Promise<void> {
 
     // Make bridge instance globally available for commands
     global.bridgeInstance = {
-      teamspeak: tsClient,
+      teamspeak: null, // TS3QueryClient - excluded from build
       discord: dcClient,
       bridgeCore: bridgeCore,
     };
@@ -163,9 +129,6 @@ async function main(): Promise<void> {
         if (dcClient) {
           await dcClient.disconnect();
         }
-        if (tsClient) {
-          await tsClient.disconnect();
-        }
       } catch (error) {
         logger.error({ error }, 'Error during shutdown');
       }
@@ -192,7 +155,6 @@ async function main(): Promise<void> {
     // Cleanup on error
     try {
       if (dcClient) await dcClient.disconnect();
-      if (tsClient) await tsClient.disconnect();
     } catch {}
 
     process.exit(1);

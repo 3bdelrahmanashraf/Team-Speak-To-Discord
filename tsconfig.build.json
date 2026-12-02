@@ -34,9 +34,11 @@
     "typeRoots": ["./node_modules/@types", "./src/types"]
   },
   "include": [
+    "src/bot/**/*",
     "src/bridge/**/*",
     "src/shared/**/*",
+    "src/web/**/*",
     "src/index.ts"
   ],
-  "exclude": ["node_modules", "dist", "tests", "scripts", "**/*.test.ts", "**/*.spec.ts", "src/bridge/chat/**"]
+  "exclude": ["node_modules", "dist", "tests", "scripts", "**/*.test.ts", "**/*.spec.ts", "src/bridge/chat/**", "src/teamspeak/**/*"]
 }

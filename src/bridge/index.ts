@@ -223,7 +223,7 @@ export class BridgeCore extends EventEmitter {
     logger.info('Initializing TeamSpeak client...');
     this.teamspeakClient = createTS3QueryClient({
       host: this.config.teamspeak.host,
-      port: this.config.teamspeak.port,
+      port: this.config.teamspeak.queryPort,
       username: this.config.teamspeak.username,
       password: this.config.teamspeak.password,
       serverId: Number(this.config.teamspeak.serverId),
@@ -1032,7 +1032,7 @@ export class BridgeCore extends EventEmitter {
       if (result) {
         // Send result back to originating platform
         if (platform === 'teamspeak') {
-          await this.sendTSMessage(1, this.config.teamspeak.serverId || '1', result);
+          await this.sendTSMessage(1, String(this.config.teamspeak.serverId || '1'), result);
         } else {
           await this.sendDiscordMessage(this.config.discord.guildId || '', result);
         }

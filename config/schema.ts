@@ -5,6 +5,30 @@ import { z } from 'zod';
  * Validated at startup using Zod
  */
 
+// ============================================================================
+// Explicit Type Definitions (matching Zod output types)
+// ============================================================================
+
+export type DiscordConfig = z.infer<typeof DiscordConfigSchema>;
+export type TeamSpeakConfig = z.infer<typeof TeamSpeakConfigSchema>;
+export type AudioConfig = z.infer<typeof AudioConfigSchema>;
+export type ChatConfig = z.infer<typeof ChatConfigSchema>;
+export type UserConfig = z.infer<typeof UserConfigSchema>;
+export type BridgeConfig = z.infer<typeof BridgeConfigSchema>;
+export type DatabaseConfig = z.infer<typeof DatabaseConfigSchema>;
+export type RedisConfig = z.infer<typeof RedisConfigSchema>;
+export type WebDashboardConfig = z.infer<typeof WebDashboardConfigSchema>;
+export type Environment = {
+  logLevel: 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';
+  nodeEnv: 'development' | 'production' | 'test';
+};
+
+export type Config = z.infer<typeof ConfigSchema>;
+
+// ============================================================================
+// Zod Schemas (for validation)
+// ============================================================================
+
 export const DiscordConfigSchema = z.object({
   token: z.string().min(1, 'Discord bot token is required'),
   clientId: z.string().min(1, 'Discord client ID is required'),
@@ -24,10 +48,14 @@ export const DiscordConfigSchema = z.object({
 export const TeamSpeakConfigSchema = z.object({
   host: z.string().min(1, 'TeamSpeak host is required'),
   queryPort: z.number().int().positive().default(10011),
+  port: z.number().int().positive().default(10011),
   sshPort: z.number().int().positive().optional(),
   username: z.string().min(1, 'TeamSpeak username is required'),
   password: z.string().min(1, 'TeamSpeak password is required'),
-  serverId: z.number().int().positive().default(1),
+  serverId: z.preprocess(
+    (val) => (typeof val === 'number' ? String(val) : val),
+    z.string()
+  ).default('1'),
   nickname: z.string().default('Discord Bridge'),
   useTS5: z.boolean().default(false),
   ts5WebsocketPort: z.number().int().positive().optional(),
@@ -45,6 +73,7 @@ export const AudioConfigSchema = z.object({
   vadThreshold: z.number().min(0).max(1).default(0.5),
   noiseSuppressionEnabled: z.boolean().default(true),
   noiseSuppressionLevel: z.number().int().min(0).max(3).default(2),
+  noiseSuppressionMode: z.enum(['auto', 'rnnoise', 'webrtc']).default('auto'),
   jitterBufferMs: z.number().int().positive().default(100),
   adaptiveBitrate: z.boolean().default(true),
   opusApplication: z.enum(['voip', 'audio', 'restricted-lowdelay']).default('voip'),
@@ -73,6 +102,8 @@ export const UserConfigSchema = z.object({
   presenceSync: z.boolean().default(true),
   banSync: z.boolean().default(true),
   kickSync: z.boolean().default(true),
+  linkCommandEnabled: z.boolean().default(true),
+  autoLinkOnJoin: z.boolean().default(false),
 });
 
 export const BridgeConfigSchema = z.object({
@@ -80,6 +111,8 @@ export const BridgeConfigSchema = z.object({
   syncInterval: z.number().int().positive().default(5000),
   healthCheckInterval: z.number().int().positive().default(30000),
   maxConcurrentUsers: z.number().int().positive().default(100),
+  reconnectInterval: z.number().int().positive().default(5000),
+  maxReconnectAttempts: z.number().int().positive().default(10),
   rateLimit: z.object({
     windowMs: z.number().int().positive().default(60000),
     maxRequests: z.number().int().positive().default(100),
@@ -125,16 +158,11 @@ export const ConfigSchema = z.object({
   database: DatabaseConfigSchema,
   redis: RedisConfigSchema,
   webDashboard: WebDashboardConfigSchema,
-  environment: z.enum(['development', 'staging', 'production']).default('development'),
+  environment: z.object({
+    logLevel: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),
+    nodeEnv: z.enum(['development', 'production', 'test']).default('development'),
+  }).default({
+    logLevel: 'info',
+    nodeEnv: 'development',
+  }),
 });
-
-export type DiscordConfig = z.infer<typeof DiscordConfigSchema>;
-export type TeamSpeakConfig = z.infer<typeof TeamSpeakConfigSchema>;
-export type AudioConfig = z.infer<typeof AudioConfigSchema>;
-export type ChatConfig = z.infer<typeof ChatConfigSchema>;
-export type UserConfig = z.infer<typeof UserConfigSchema>;
-export type BridgeConfig = z.infer<typeof BridgeConfigSchema>;
-export type DatabaseConfig = z.infer<typeof DatabaseConfigSchema>;
-export type RedisConfig = z.infer<typeof RedisConfigSchema>;
-export type WebDashboardConfig = z.infer<typeof WebDashboardConfigSchema>;
-export type Config = z.infer<typeof ConfigSchema>;
