@@ -262,7 +262,7 @@ export class TS3QueryClient extends EventEmitter {
   }
 
   async useServer(): Promise<void> {
-    const response = await this.sendCommand('use');
+    const response = await this.sendCommand('use', { sid: this.config.serverId });
 
     if (response.error.id !== 0) {
       throw new TeamSpeakQueryError(
@@ -298,7 +298,7 @@ export class TS3QueryClient extends EventEmitter {
   }
 
   async setClientNickname(): Promise<void> {
-    const response = await this.sendCommand('clientupdate');
+    const response = await this.sendCommand('clientupdate', { client_nickname: this.config.nickname });
 
     if (response.error.id !== 0) {
       logger.warn({ error: response.error.msg }, 'Failed to set client nickname');
