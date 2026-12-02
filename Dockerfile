@@ -39,9 +39,9 @@ COPY --from=builder /app/dist ./dist
 # Copy config template
 COPY config/example.env ./config.example.env
 
-# Create directories for data and logs
+# Create directories for data and logs (only these need write access)
 RUN mkdir -p /app/data /app/logs && \
-    chown -R nodejs:nodejs /app
+    chown -R nodejs:nodejs /app/data /app/logs
 
 USER nodejs
 
