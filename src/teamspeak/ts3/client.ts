@@ -278,23 +278,34 @@ export class TS3QueryClient extends EventEmitter {
   }
 
   async registerEvents(): Promise<void> {
-    const response = await this.sendCommand('servernotifyregister', {
+    // Register for server events
+    const serverResponse = await this.sendCommand('servernotifyregister', {
       event: 'server',
     });
 
-    if (response.error.id !== 0) {
+    if (serverResponse.error.id !== 0) {
       throw new TeamSpeakQueryError(
-        `Failed to register for server events: ${response.error.msg}`,
-        response.error.id,
-        response.error.msg,
+        `Failed to register for server events: ${serverResponse.error.msg}`,
+        serverResponse.error.id,
+        serverResponse.error.msg,
         'servernotifyregister',
         {},
       );
     }
 
+    // Register for client events (connect/disconnect/move)
+    const clientResponse = await this.sendCommand('servernotifyregister', {
+      event: 'channel',
+      id: '0', // 0 = all channels
+    });
+
+    if (clientResponse.error.id !== 0) {
+      logger.warn({ error: clientResponse.error.msg }, 'Failed to register for client events');
+    }
+
     logger.info({
       client_nickname: this.config.nickname,
-    }, 'Registered for server events');
+    }, 'Registered for server and client events');
   }
 
   async setClientNickname(): Promise<void> {
