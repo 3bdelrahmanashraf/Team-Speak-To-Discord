@@ -27,8 +27,8 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y libc6 && rm -rf /var/lib/apt/lists/*
 
 # Create non-root user
-RUN addgroup -g 1001 -S nodejs && \
-    adduser -S nodejs -u 1001
+RUN groupadd -g 1001 nodejs && \
+    useradd -u 1001 -g 1001 -m -s /bin/bash nodejs
 
 # Copy ALL node_modules from builder (includes compiled native modules)
 COPY --from=builder /app/node_modules ./node_modules
