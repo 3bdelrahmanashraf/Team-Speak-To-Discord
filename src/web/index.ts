@@ -291,14 +291,30 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
       threadNamePrefix?: string;
     };
 
-    // Add mapping via bridge core
-    // TODO: implement in bridge core
-    return { success: true };
+    // Create channel mapping via bridge core
+    const mapping = {
+      id: `channel-${tsChannelId}-${Date.now()}`,
+      tsChannelId,
+      discordChannelId,
+      type,
+      syncMessages: syncMessages ?? true,
+      syncUsers: syncUsers ?? true,
+      syncPermissions: syncPermissions ?? false,
+      threadNamePrefix: threadNamePrefix ?? '',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      active: true,
+    };
+
+    // Emit event for bridge core to handle
+    bridgeCore.emit('channel:mapping:create', mapping);
+
+    return { success: true, mapping };
   });
 
   fastify.delete('/api/channels/:tsChannelId', { preHandler: authenticate }, async (request, reply) => {
     const { tsChannelId } = request.params as { tsChannelId: string };
-    // TODO: implement in bridge core
+    bridgeCore.emit('channel:mapping:remove', { tsChannelId });
     return { success: true };
   });
 
@@ -308,37 +324,74 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
   });
 
   fastify.post('/api/users/link', { preHandler: authenticate }, async (request, reply) => {
-    const { tsUniqueId, discordId, tsNickname, discordUsername } = request.body as {
+    const { tsUniqueId, discordId, tsNickname, discordUsername, tsDatabaseId } = request.body as {
       tsUniqueId: string;
       discordId: string;
       tsNickname: string;
       discordUsername: string;
+      tsDatabaseId?: string;
     };
 
-    // TODO: implement in bridge core
-    return { success: true };
+    try {
+      const link = await bridgeCore.createUserLink({
+        tsUniqueId,
+        discordId,
+        tsNickname,
+        discordUsername,
+        tsDatabaseId: tsDatabaseId ?? '',
+        metadata: {},
+      });
+      return { success: true, link };
+    } catch (error) {
+      return reply.status(500).send({ success: false, error: String(error) });
+    }
   });
 
   fastify.delete('/api/users/:linkId', { preHandler: authenticate }, async (request, reply) => {
     const { linkId } = request.params as { linkId: string };
-    // TODO: implement in bridge core
-    return { success: true };
+    const success = await bridgeCore.deleteUserLink(linkId);
+    return { success };
   });
 
   // Role mappings API
   fastify.get('/api/roles', { preHandler: authenticate }, async (request, reply) => {
-    // TODO: implement in bridge core
-    return [];
+    return bridgeCore.getRoleMappings();
   });
 
   fastify.post('/api/roles', { preHandler: authenticate }, async (request, reply) => {
-    // TODO: implement in bridge core
-    return { success: true };
+    const { discordRoleId, tsGroupName, discordRoleName, tsServerGroupId, syncEnabled, description } = request.body as {
+      discordRoleId: string;
+      tsGroupName: string;
+      discordRoleName?: string;
+      tsServerGroupId?: string;
+      syncEnabled?: boolean;
+      description?: string;
+    };
+
+    try {
+      const mapping = await bridgeCore.createRoleMapping({
+        discordRoleId,
+        tsGroupName,
+        discordRoleName: discordRoleName ?? '',
+        tsServerGroupId: tsServerGroupId ?? '',
+        syncEnabled: syncEnabled ?? true,
+      });
+      return { success: true, mapping };
+    } catch (error) {
+      return reply.status(500).send({ success: false, error: String(error) });
+    }
+  });
+
+  fastify.delete('/api/roles/:mappingId', { preHandler: authenticate }, async (request, reply) => {
+    const { mappingId } = request.params as { mappingId: string };
+    const success = await bridgeCore.deleteRoleMapping(mappingId);
+    return { success };
   });
 
   // Audit logs API
   fastify.get('/api/audit', { preHandler: authenticate }, async (request, reply) => {
-    // TODO: implement in bridge core
+    // Return audit logs from bridge core (if implemented) or empty array
+    // TODO: Implement persistent audit log storage
     return [];
   });
 
@@ -508,6 +561,15 @@ function setupWebSocket(httpServer: any): void {
       wsClients.delete(ws);
     });
 
+    ws.on('message', (data) => {
+      try {
+        const message = JSON.parse(data.toString());
+        handleWebSocketMessage(ws, message);
+      } catch (error) {
+        logger.error({ error }, 'WebSocket message parse error');
+      }
+    });
+
     // Send initial state
     ws.send(JSON.stringify({
       type: 'state',
@@ -515,10 +577,31 @@ function setupWebSocket(httpServer: any): void {
         state: bridgeCore.getState(),
         tsUsers: bridgeCore.getTSClients().length,
         dcUsers: bridgeCore.getDiscordVoiceUsers().length,
+        channels: bridgeCore.getChannelMappings().length,
+        users: bridgeCore.getUserLinks().length,
         timestamp: Date.now(),
       },
     }));
   });
+
+  // Bridge core event listeners for real-time updates
+  bridgeCore.on('bridge.ready', () => broadcastUpdate({ type: 'state', payload: { state: 'connected' } }));
+  bridgeCore.on('bridge.stopped', () => broadcastUpdate({ type: 'state', payload: { state: 'disconnected' } }));
+  bridgeCore.on('state.change', (data) => broadcastUpdate({ type: 'state', payload: { state: data.to } }));
+  bridgeCore.on('ts:client:connect', (event) => broadcastUpdate({ type: 'ts:client:connect', payload: event.payload }));
+  bridgeCore.on('ts:client:disconnect', (event) => broadcastUpdate({ type: 'ts:client:disconnect', payload: event.payload }));
+  bridgeCore.on('ts:client:move', (event) => broadcastUpdate({ type: 'ts:client:move', payload: event.payload }));
+  bridgeCore.on('ts:client:talk', (event) => broadcastUpdate({ type: 'ts:client:talk', payload: event.payload }));
+  bridgeCore.on('ts:chat:message', (event) => broadcastUpdate({ type: 'ts:chat:message', payload: event.payload }));
+  bridgeCore.on('discord:messageCreate', (event) => broadcastUpdate({ type: 'discord:messageCreate', payload: event.payload }));
+  bridgeCore.on('discord:voiceStateUpdate', (event) => broadcastUpdate({ type: 'discord:voiceStateUpdate', payload: event.payload }));
+  bridgeCore.on('user:linked', (link) => broadcastUpdate({ type: 'user:linked', payload: link }));
+  bridgeCore.on('user:unlinked', (linkId) => broadcastUpdate({ type: 'user:unlinked', payload: { linkId } }));
+  bridgeCore.on('role:mapped', (mapping) => broadcastUpdate({ type: 'role:mapped', payload: mapping }));
+  bridgeCore.on('role:unmapped', (mappingId) => broadcastUpdate({ type: 'role:unmapped', payload: { mappingId } }));
+  bridgeCore.on('channel:mapping:create', (mapping) => broadcastUpdate({ type: 'channel:mapping:create', payload: mapping }));
+  bridgeCore.on('channel:mapping:remove', (data) => broadcastUpdate({ type: 'channel:mapping:remove', payload: data }));
+  bridgeCore.on('bridge.error', (error) => broadcastUpdate({ type: 'error', payload: { message: String(error) } }));
 
   // Broadcast function for real-time updates
   (global as any).broadcastWebSocket = (message: any) => {
@@ -529,6 +612,34 @@ function setupWebSocket(httpServer: any): void {
       }
     });
   };
+}
+
+function handleWebSocketMessage(ws: any, message: any): void {
+  // Handle incoming WebSocket messages from dashboard
+  switch (message.type) {
+    case 'ping':
+      ws.send(JSON.stringify({ type: 'pong', timestamp: Date.now() }));
+      break;
+    case 'subscribe':
+      // Handle subscription to specific event types
+      if (message.events && Array.isArray(message.events)) {
+        (ws as any).subscriptions = message.events;
+      }
+      break;
+    case 'request_state':
+      ws.send(JSON.stringify({
+        type: 'state',
+        payload: {
+          state: bridgeCore.getState(),
+          tsUsers: bridgeCore.getTSClients().length,
+          dcUsers: bridgeCore.getDiscordVoiceUsers().length,
+          channels: bridgeCore.getChannelMappings().length,
+          users: bridgeCore.getUserLinks().length,
+          timestamp: Date.now(),
+        },
+      }));
+      break;
+  }
 }
 
 function generateState(): string {
