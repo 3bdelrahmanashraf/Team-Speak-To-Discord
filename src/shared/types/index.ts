@@ -266,11 +266,12 @@ export interface UserLink {
 export interface ChannelMapping {
   id: string;
   tsChannelId: string;
-  discordChannelId: string;
+  discordChannelIds: string | string[];
   type: 'voice' | 'text' | 'both';
   syncMessages: boolean;
   syncUsers: boolean;
   syncPermissions: boolean;
+  threadNamePrefix?: string;
   createdAt: Date;
   updatedAt: Date;
   active: boolean;

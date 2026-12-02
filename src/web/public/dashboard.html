@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/dashboard.css">
+  <style>.page { display: none; } .page:first-of-type { display: block; }</style>
 </head>
 <body>
   <div class="app-shell">
@@ -675,19 +676,20 @@
       <form class="modal-form" id="channelForm">
         <div class="form-group">
           <label for="tsChannelSelect">TeamSpeak Channel</label>
-          <select id="tsChannelSelect" class="select" required>
+          <select id="tsChannelSelect" name="tsChannelSelect" class="select" required>
             <option value="">Select TeamSpeak Channel</option>
           </select>
         </div>
         <div class="form-group">
-          <label for="dcChannelSelect">Discord Channel</label>
-          <select id="dcChannelSelect" class="select" required>
-            <option value="">Select Discord Channel</option>
+          <label for="dcChannelSelect">Discord Channel(s)</label>
+          <select id="dcChannelSelect" name="dcChannelSelect" class="select" required multiple>
+            <option value="">Select Discord Channel(s)</option>
           </select>
+          <small class="form-hint" id="dcChannelHint">Hold Ctrl/Cmd to select multiple for text channels</small>
         </div>
         <div class="form-group">
           <label for="channelType">Type</label>
-          <select id="channelType" class="select" required>
+          <select id="channelType" name="channelType" class="select" required>
             <option value="both">Both (Voice & Text)</option>
             <option value="voice">Voice Only</option>
             <option value="text">Text Only</option>
@@ -696,14 +698,14 @@
         <div class="form-row">
           <div class="form-group">
             <label class="toggle">
-              <input type="checkbox" id="syncMessages" checked>
+              <input type="checkbox" id="syncMessages" name="syncMessages" checked>
               <span class="toggle-slider"></span>
               <span>Sync Messages</span>
             </label>
           </div>
           <div class="form-group">
             <label class="toggle">
-              <input type="checkbox" id="syncUsers" checked>
+              <input type="checkbox" id="syncUsers" name="syncUsers" checked>
               <span class="toggle-slider"></span>
               <span>Sync Users</span>
             </label>
@@ -711,7 +713,7 @@
         </div>
         <div class="form-group">
           <label for="threadPrefix">Thread Name Prefix</label>
-          <input type="text" id="threadPrefix" class="input" placeholder="e.g., 🎮 " value="🎮 ">
+          <input type="text" id="threadPrefix" name="threadPrefix" class="input" placeholder="e.g., 🎮 " value="🎮 ">
         </div>
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" id="cancelChannelModal">Cancel</button>

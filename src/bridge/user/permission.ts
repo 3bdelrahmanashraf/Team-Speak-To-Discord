@@ -38,17 +38,23 @@ export class PermissionSyncManager extends EventEmitter<PermissionSyncManagerEve
       return;
     }
 
+    const discordIds = Array.isArray(channelMapping.discordChannelIds) ? channelMapping.discordChannelIds : [channelMapping.discordChannelIds];
+
     logger.info({
       tsChannelId: channelMapping.tsChannelId,
-      discordChannelId: channelMapping.discordChannelId,
+      discordChannelIds: discordIds,
     }, 'Syncing channel permissions');
 
     try {
-      // Sync Discord -> TeamSpeak permissions
-      await this.syncDiscordToTS(channelMapping);
+      // Sync Discord -> TeamSpeak permissions for each Discord channel
+      for (const discordChannelId of discordIds) {
+        await this.syncDiscordToTS({ tsChannelId: channelMapping.tsChannelId, discordChannelId });
+      }
 
-      // Sync TeamSpeak -> Discord permissions
-      await this.syncTSToDiscord(channelMapping);
+      // Sync TeamSpeak -> Discord permissions for each Discord channel
+      for (const discordChannelId of discordIds) {
+        await this.syncTSToDiscord({ tsChannelId: channelMapping.tsChannelId, discordChannelId });
+      }
 
       this.emit('permission:synced', channelMapping.tsChannelId);
       logger.debug({ tsChannelId: channelMapping.tsChannelId }, 'Channel permissions synced');

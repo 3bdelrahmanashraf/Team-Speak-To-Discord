@@ -44,9 +44,16 @@ export interface MentionMapping {
   tsNickname: string;
 }
 
+interface InternalChannelMapping {
+  tsChannelId: string;
+  discordChannelIds: string | string[];
+  type: 'voice' | 'text' | 'both';
+  syncMessages: boolean;
+}
+
 export class ChatSync extends EventEmitter<ChatSyncEvents> {
   private config: ChatConfig;
-  private channelMappings: Map<string, { tsChannelId: string; discordChannelId: string }> = new Map();
+  private channelMappings: Map<string, InternalChannelMapping> = new Map();
   private messageCache: Map<string, MessageMapping> = new Map();
   private mentionMappings: Map<string, MentionMapping> = new Map();
   private messageIdCounter: number = 0;
@@ -57,9 +64,17 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
     this.setMaxListeners(100);
   }
 
-  setChannelMappings(mappings: Map<string, { tsChannelId: string; discordChannelId: string }>): void {
-    this.channelMappings = mappings;
-    logger.debug({ count: mappings.size }, 'Updated channel mappings');
+  setChannelMappings(mappings: Map<string, ChannelMapping>): void {
+    this.channelMappings.clear();
+    for (const [key, mapping] of mappings) {
+      this.channelMappings.set(key, {
+        tsChannelId: mapping.tsChannelId,
+        discordChannelIds: mapping.discordChannelIds,
+        type: mapping.type,
+        syncMessages: mapping.syncMessages,
+      });
+    }
+    logger.debug({ count: this.channelMappings.size }, 'Updated channel mappings');
   }
 
   setMentionMappings(mappings: Map<string, MentionMapping>): void {
@@ -96,10 +111,13 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
         return;
       }
       const formattedMessage = this.formatTSMessageForDiscord(client.clientNickname, trimmed);
-      const messageId = await this.sendToDiscord(mapping.discordChannelId, formattedMessage);
+      // Send to all mapped Discord channels
+      for (const discordChannelId of mapping.discordChannelIds) {
+        await this.sendToDiscord(discordChannelId, formattedMessage);
+      }
       const cacheKey = `ts:${client.clid}:${Date.now()}`;
-      this.messageCache.set(cacheKey, { tsMessageId: `${client.clid}-${Date.now()}`, dcMessageId: messageId, timestamp: Date.now(), authorTsId: client.clientUniqueIdentifier });
-      logger.debug({ clid: client.clid, dcChannelId: mapping.discordChannelId }, 'Synced TS -> DC message');
+      this.messageCache.set(cacheKey, { tsMessageId: `${client.clid}-${Date.now()}`, dcMessageId: mapping.discordChannelIds[0], timestamp: Date.now(), authorTsId: client.clientUniqueIdentifier });
+      logger.debug({ clid: client.clid, dcChannelIds: mapping.discordChannelIds }, 'Synced TS -> DC message');
       this.emit('ts:message', client.clid, message, client as any, targetMode, target);
     } catch (error) {
       logger.error({ error }, 'Failed to sync TS -> DC message');
@@ -111,7 +129,7 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
     clid: string,
     message: string,
     client: { clid: string; clientNickname: string; clientUniqueIdentifier: string; cid: string },
-    mapping: { discordChannelId: string }
+    mapping: { discordChannelIds: string[] }
   ): Promise<void> {
     const parts = message.slice(1).split(' ');
     const command = parts[0]?.toLowerCase() ?? '';
@@ -121,7 +139,9 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
     this.emit('command:execute', 'teamspeak', command, args);
     const response = await this.executeCommand(command, args, client);
     if (response) {
-      await this.sendToDiscord(mapping.discordChannelId, `🤖 **${client.clientNickname}** executed \`${command}\`:\n${response}`);
+      for (const discordChannelId of mapping.discordChannelIds) {
+        await this.sendToDiscord(discordChannelId, `🤖 **${client.clientNickname}** executed \`${command}\`:\n${response}`);
+      }
     }
   }
 
@@ -193,10 +213,11 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
       .replace(/\./g, '\\.');
   }
 
-  private findDiscordMappingForTS(tsChannelId: string): { discordChannelId: string } | null {
+  private findDiscordMappingForTS(tsChannelId: string): { discordChannelIds: string[] } | null {
     for (const [, mapping] of this.channelMappings) {
-      if (mapping.tsChannelId === tsChannelId) {
-        return { discordChannelId: mapping.discordChannelId };
+      if (mapping.tsChannelId === tsChannelId && mapping.syncMessages) {
+        const ids = Array.isArray(mapping.discordChannelIds) ? mapping.discordChannelIds : [mapping.discordChannelIds];
+        return { discordChannelIds: ids };
       }
     }
     return null;
@@ -350,7 +371,8 @@ export class ChatSync extends EventEmitter<ChatSyncEvents> {
 
   private findTSMappingForDC(discordChannelId: string): { tsChannelId: string } | null {
     for (const [, mapping] of this.channelMappings) {
-      if (mapping.discordChannelId === discordChannelId) {
+      const ids = Array.isArray(mapping.discordChannelIds) ? mapping.discordChannelIds : [mapping.discordChannelIds];
+      if (ids.includes(discordChannelId) && mapping.syncMessages) {
         return { tsChannelId: mapping.tsChannelId };
       }
     }

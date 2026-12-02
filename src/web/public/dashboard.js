@@ -701,6 +701,28 @@ const ui = {
     elements.userForm.addEventListener('submit', (e) => this.handleUserSubmit(e));
     elements.roleForm.addEventListener('submit', (e) => this.handleRoleSubmit(e));
 
+    // Channel type change - toggle multi-select for text channels
+    const channelTypeSelect = document.getElementById('channelType');
+    const dcChannelSelect = document.getElementById('dcChannelSelect');
+    const dcChannelHint = document.getElementById('dcChannelHint');
+    if (channelTypeSelect && dcChannelSelect) {
+      channelTypeSelect.addEventListener('change', () => {
+        const isText = channelTypeSelect.value === 'text' || channelTypeSelect.value === 'both';
+        dcChannelSelect.multiple = isText;
+        if (dcChannelHint) {
+          dcChannelHint.style.display = isText ? 'block' : 'none';
+        }
+        // If switching to voice, deselect all but first
+        if (!isText && dcChannelSelect.selectedOptions.length > 1) {
+          Array.from(dcChannelSelect.options).forEach((opt, i) => {
+            opt.selected = i === 0;
+          });
+        }
+      });
+      // Trigger initial
+      channelTypeSelect.dispatchEvent(new Event('change'));
+    }
+
     // Modal close on overlay click
     document.querySelectorAll('.modal-overlay').forEach(overlay => {
       overlay.addEventListener('click', (e) => {
@@ -1215,9 +1237,65 @@ const ui = {
   // Modal handlers
   handleChannelSubmit(e) {
     e.preventDefault();
-    // Implementation
-    this.closeModal('channelModal');
-    this.showToast('Channel mapping created', 'success');
+    const form = e.target;
+    const formData = new FormData(form);
+
+    const tsChannelId = formData.get('tsChannelSelect');
+    const channelType = formData.get('channelType');
+    const syncMessages = formData.get('syncMessages') === 'on';
+    const syncUsers = formData.get('syncUsers') === 'on';
+    const syncPermissions = formData.get('syncPermissions') === 'on';
+    const threadPrefix = formData.get('threadPrefix');
+
+    // Get selected Discord channels (multiple for text)
+    const dcChannelSelect = document.getElementById('dcChannelSelect');
+    const discordChannelIds = Array.from(dcChannelSelect.selectedOptions).map(opt => opt.value);
+
+    if (!tsChannelId) {
+      this.showToast('Please select a TeamSpeak channel', 'error');
+      return;
+    }
+    if (discordChannelIds.length === 0) {
+      this.showToast('Please select at least one Discord channel', 'error');
+      return;
+    }
+
+    // For voice type, only allow single channel
+    if (channelType === 'voice' && discordChannelIds.length > 1) {
+      this.showToast('Voice channels only support single Discord channel', 'error');
+      return;
+    }
+
+    const payload = {
+      tsChannelId,
+      discordChannelIds,
+      type: channelType,
+      syncMessages,
+      syncUsers,
+      syncPermissions,
+      threadNamePrefix: threadPrefix,
+    };
+
+    fetch('/api/channels', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) {
+          this.closeModal('channelModal');
+          this.showToast('Channel mapping created', 'success');
+          this.loadChannelsData();
+        } else {
+          this.showToast(`Failed: ${data.error}`, 'error');
+        }
+      })
+      .catch(err => {
+        console.error('Failed to create channel mapping:', err);
+        this.showToast('Failed to create channel mapping', 'error');
+      });
   },
 
   handleUserSubmit(e) {

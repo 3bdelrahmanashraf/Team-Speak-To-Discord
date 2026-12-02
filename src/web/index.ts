@@ -281,9 +281,10 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
   });
 
   fastify.post('/api/channels', { preHandler: authenticate }, async (request, reply) => {
-    const { tsChannelId, discordChannelId, type, syncMessages, syncUsers, syncPermissions, threadNamePrefix } = request.body as {
+    const { tsChannelId, discordChannelId, discordChannelIds, type, syncMessages, syncUsers, syncPermissions, threadNamePrefix } = request.body as {
       tsChannelId: string;
-      discordChannelId: string;
+      discordChannelId?: string;
+      discordChannelIds?: string[];
       type: 'voice' | 'text' | 'both';
       syncMessages?: boolean;
       syncUsers?: boolean;
@@ -291,11 +292,17 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
       threadNamePrefix?: string;
     };
 
+    // Support both single discordChannelId and multiple discordChannelIds
+    const discordIds = discordChannelIds ?? (discordChannelId ? [discordChannelId] : []);
+    if (discordIds.length === 0) {
+      return reply.status(400).send({ success: false, error: 'At least one Discord channel ID is required' });
+    }
+
     // Create channel mapping via bridge core
     const mapping = {
       id: `channel-${tsChannelId}-${Date.now()}`,
       tsChannelId,
-      discordChannelId,
+      discordChannelIds: discordIds,
       type,
       syncMessages: syncMessages ?? true,
       syncUsers: syncUsers ?? true,
@@ -306,8 +313,13 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
       active: true,
     };
 
-    // Emit event for bridge core to handle
-    bridgeCore.emit('channel:mapping:create', mapping);
+    // Emit event for bridge core to handle (uses thread:mapping:create for compatibility)
+    bridgeCore.emit('thread:mapping:create', {
+      tsChannelId: mapping.tsChannelId,
+      discordChannelId: mapping.discordChannelIds.join(','),
+      type: mapping.type,
+      threadNamePrefix: mapping.threadNamePrefix ?? '',
+    });
 
     return { success: true, mapping };
   });

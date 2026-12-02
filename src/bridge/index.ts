@@ -465,7 +465,7 @@ export class BridgeCore extends EventEmitter {
     // Channels command
     this.registerCommand('channels', async () => {
       const mappings = Array.from(this.channelMappings.values())
-        .map(m => `TS:${m.tsChannelId} ↔ DC:${m.discordChannelId} (${m.type})`)
+        .map(m => `TS:${m.tsChannelId} ↔ DC:${Array.isArray(m.discordChannelIds) ? m.discordChannelIds.join(',') : m.discordChannelIds} (${m.type})`)
         .join('\n') || 'None';
       return `Mapped channels:\n${mappings}`;
     }, 'List channel mappings', ['ts', 'dc']);
@@ -811,20 +811,24 @@ export class BridgeCore extends EventEmitter {
 
   private handleThreadMappingCreate(data: { tsChannelId: string; discordChannelId: string; type: string; threadNamePrefix: string }): void {
     const now = new Date();
+    // Parse comma-separated Discord channel IDs (for text channel 1:many support)
+    const discordChannelIds = data.discordChannelId.split(',').map(id => id.trim()).filter(Boolean);
+
     const mapping = {
       id: `thread-${data.tsChannelId}-${now.getTime()}`,
       tsChannelId: data.tsChannelId,
-      discordChannelId: data.discordChannelId,
+      discordChannelIds,
       type: 'text' as const,
       syncMessages: true,
       syncUsers: true,
       syncPermissions: false,
+      threadNamePrefix: data.threadNamePrefix,
       createdAt: now,
       updatedAt: now,
       active: true,
     };
     this.channelMappings.set(data.tsChannelId, mapping);
-    logger.info({ tsChannelId: data.tsChannelId, discordChannelId: data.discordChannelId }, 'Thread mapping created');
+    logger.info({ tsChannelId: data.tsChannelId, discordChannelIds }, 'Thread mapping created');
   }
 
   private handleThreadMappingRemove(data: { tsChannelId: string }): void {
