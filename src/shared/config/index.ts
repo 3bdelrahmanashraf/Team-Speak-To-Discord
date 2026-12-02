@@ -649,7 +649,8 @@ class ConfigManager {
       if (ARRAY_KEYS.has(key)) {
         parsedValue = value.split(',').map(v => v.trim()).filter(v => v);
       } else {
-        parsedValue = this.parseValue(value);
+        // Pass the dot-notation path for string-key detection
+        parsedValue = this.parseValue(value, path.join('.'));
       }
 
       // Special handling for NODE_ENV -> environment.nodeEnv
@@ -667,10 +668,29 @@ class ConfigManager {
   /**
    * Parse string value to appropriate type
    */
-  private parseValue(value: string): unknown {
+  private parseValue(value: string, key?: string): unknown {
+    // Keys that should always be strings (never parsed as numbers)
+    const STRING_KEYS = new Set([
+      'discord.clientId',
+      'discord.guildId',
+      'teamspeak.serverId',
+      'webDashboard.discordOAuth.clientId',
+      'webDashboard.discordOAuth.clientSecret',
+    ]);
+
+    // If this key should be a string, return as-is
+    if (key && STRING_KEYS.has(key)) {
+      return value;
+    }
+
     // Try to parse as JSON first
     try {
-      return JSON.parse(value);
+      const parsed = JSON.parse(value);
+      // If it's a number but the original looks like an ID (all digits, > 15 chars), keep as string
+      if (typeof parsed === 'number' && /^\d{16,}$/.test(value.trim())) {
+        return value;
+      }
+      return parsed;
     } catch {
       // Return as string
       return value;
