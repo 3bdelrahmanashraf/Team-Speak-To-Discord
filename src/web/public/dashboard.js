@@ -213,6 +213,8 @@ const themeManager = {
 // ==========================================================================
 
 const wsManager = {
+  onStateReceived: null,
+
   connect() {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/ws`;
@@ -283,6 +285,9 @@ const wsManager = {
     switch (data.type) {
       case 'state':
         this.updateState(data.payload);
+        if (this.onStateReceived) {
+          this.onStateReceived(data.payload);
+        }
         break;
       case 'stats':
         this.updateStats(data.payload);
@@ -1121,10 +1126,45 @@ const ui = {
           </td>
         </tr>
       `;
+      // Bind add first channel button
+      const btn = tbody.querySelector('#addFirstChannel');
+      if (btn) btn.addEventListener('click', () => this.openModal('channelModal'));
       return;
     }
 
-    // Populate with data
+    for (const mapping of data) {
+      const tr = document.createElement('tr');
+      const tsChannelName = mapping.tsChannelName || `TS:${mapping.tsChannelId}`;
+      const discordChannels = Array.isArray(mapping.discordChannelIds) ? mapping.discordChannelIds : [mapping.discordChannelIds];
+      const dcChannelNames = discordChannels.map(id => `DC:${id}`).join(', ');
+      const typeBadges = {
+        voice: '<span class="badge badge-voice">Voice</span>',
+        text: '<span class="badge badge-text">Text</span>',
+        both: '<span class="badge badge-both">Both</span>',
+      };
+      const syncBadges = (val) => val
+        ? '<span class="badge badge-success">Yes</span>'
+        : '<span class="badge badge-muted">No</span>';
+
+      tr.innerHTML = `
+        <td>${utils.escapeHtml(tsChannelName)}</td>
+        <td>${utils.escapeHtml(dcChannelNames)}</td>
+        <td>${typeBadges[mapping.type] || mapping.type}</td>
+        <td>${syncBadges(mapping.syncMessages)}</td>
+        <td>${syncBadges(mapping.syncUsers)}</td>
+        <td><span class="badge ${mapping.active ? 'badge-success' : 'badge-muted'}">${mapping.active ? 'Active' : 'Inactive'}</span></td>
+        <td>
+          <button class="btn btn-ghost btn-sm" data-action="edit" data-id="${mapping.id}">Edit</button>
+          <button class="btn btn-danger btn-sm" data-action="delete" data-id="${mapping.id}">Delete</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    }
+
+    // Bind action buttons
+    tbody.querySelectorAll('[data-action="delete"]').forEach(btn => {
+      btn.addEventListener('click', () => this.deleteChannel(btn.dataset.id));
+    });
   },
 
   renderUsers(data) {
@@ -1132,19 +1172,123 @@ const ui = {
     tbody.innerHTML = '';
 
     if (!data || data.length === 0) {
-      // Empty state
+      tbody.innerHTML = `
+        <tr class="empty-row">
+          <td colspan="5" class="empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+              <circle cx="9" cy="7" r="4"/>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+            <p>No linked users</p>
+            <button class="btn btn-primary btn-sm" id="linkFirstUser">Link First User</button>
+          </td>
+        </tr>
+      `;
+      const btn = tbody.querySelector('#linkFirstUser');
+      if (btn) btn.addEventListener('click', () => this.openModal('userModal'));
       return;
     }
 
-    // Populate with data
+    for (const link of data) {
+      const tr = document.createElement('tr');
+      const status = link.active ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-muted">Inactive</span>';
+      const linkedAt = link.linkedAt ? utils.formatTime(new Date(link.linkedAt).getTime()) : 'Unknown';
+
+      tr.innerHTML = `
+        <td>${utils.escapeHtml(link.tsNickname || `TS:${link.tsUniqueId.slice(0, 8)}`)}</td>
+        <td>${utils.escapeHtml(link.discordUsername || `DC:${link.discordId.slice(0, 8)}`)}</td>
+        <td>${status}</td>
+        <td>${linkedAt}</td>
+        <td>
+          <button class="btn btn-danger btn-sm" data-action="unlink" data-id="${link.id}">Unlink</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    }
+
+    tbody.querySelectorAll('[data-action="unlink"]').forEach(btn => {
+      btn.addEventListener('click', () => this.deleteUserLink(btn.dataset.id));
+    });
   },
 
   renderRoles(data) {
-    // Implementation
+    const tbody = document.getElementById('rolesTableBody');
+    tbody.innerHTML = '';
+
+    if (!data || data.length === 0) {
+      tbody.innerHTML = `
+        <tr class="empty-row">
+          <td colspan="4" class="empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+            <p>No role mappings configured</p>
+            <button class="btn btn-primary btn-sm" id="addFirstRole">Create First Mapping</button>
+          </td>
+        </tr>
+      `;
+      const btn = tbody.querySelector('#addFirstRole');
+      if (btn) btn.addEventListener('click', () => this.openModal('roleModal'));
+      return;
+    }
+
+    for (const mapping of data) {
+      const tr = document.createElement('tr');
+      const syncBadge = mapping.syncEnabled
+        ? '<span class="badge badge-success">Yes</span>'
+        : '<span class="badge badge-muted">No</span>';
+
+      tr.innerHTML = `
+        <td>${utils.escapeHtml(mapping.tsGroupName)}</td>
+        <td>${utils.escapeHtml(mapping.discordRoleName || `DC:${mapping.discordRoleId.slice(0, 8)}`)}</td>
+        <td>${syncBadge}</td>
+        <td>
+          <button class="btn btn-danger btn-sm" data-action="delete" data-id="${mapping.id}">Delete</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    }
+
+    tbody.querySelectorAll('[data-action="delete"]').forEach(btn => {
+      btn.addEventListener('click', () => this.deleteRoleMapping(btn.dataset.id));
+    });
   },
 
   renderAudit(data) {
-    // Implementation
+    const tbody = document.getElementById('auditTableBody');
+    tbody.innerHTML = '';
+
+    if (!data || data.length === 0) {
+      tbody.innerHTML = `
+        <tr class="empty-row">
+          <td colspan="5" class="empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
+              <polyline points="10 19 12 19 12 19"/>
+            </svg>
+            <p>No audit entries yet</p>
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    for (const entry of data) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${utils.formatTime(entry.timestamp)}</td>
+        <td>${utils.escapeHtml(entry.action)}</td>
+        <td>${utils.escapeHtml(entry.user)}</td>
+        <td>${utils.escapeHtml(entry.details || '')}</td>
+        <td>${utils.escapeHtml(entry.ip || 'N/A')}</td>
+      `;
+      tbody.appendChild(tr);
+    }
   },
 
   // Modal Management
@@ -1310,6 +1454,54 @@ const ui = {
     this.showToast('Role mapping created', 'success');
   },
 
+  async deleteChannel(id) {
+    if (!confirm('Delete this channel mapping?')) return;
+    try {
+      const res = await fetch(`/api/channels/${id}`, { method: 'DELETE', credentials: 'include' });
+      const data = await res.json();
+      if (data.success) {
+        this.showToast('Channel mapping deleted', 'success');
+        this.loadChannelsData();
+      } else {
+        this.showToast(`Failed: ${data.error}`, 'error');
+      }
+    } catch (err) {
+      this.showToast('Failed to delete channel mapping', 'error');
+    }
+  },
+
+  async deleteUserLink(id) {
+    if (!confirm('Unlink this user?')) return;
+    try {
+      const res = await fetch(`/api/users/${id}`, { method: 'DELETE', credentials: 'include' });
+      const data = await res.json();
+      if (data.success) {
+        this.showToast('User unlinked', 'success');
+        this.loadUsersData();
+      } else {
+        this.showToast(`Failed: ${data.error}`, 'error');
+      }
+    } catch (err) {
+      this.showToast('Failed to unlink user', 'error');
+    }
+  },
+
+  async deleteRoleMapping(id) {
+    if (!confirm('Delete this role mapping?')) return;
+    try {
+      const res = await fetch(`/api/roles/${id}`, { method: 'DELETE', credentials: 'include' });
+      const data = await res.json();
+      if (data.success) {
+        this.showToast('Role mapping deleted', 'success');
+        this.loadRolesData();
+      } else {
+        this.showToast(`Failed: ${data.error}`, 'error');
+      }
+    } catch (err) {
+      this.showToast('Failed to delete role mapping', 'error');
+    }
+  },
+
 };
 
 // ==========================================================================
@@ -1328,6 +1520,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Connect WebSocket
   wsManager.connect();
+
+  // Reload current page data when WebSocket reconnects and receives state
+  wsManager.onStateReceived = (payload) => {
+    const currentPage = window.location.pathname.split('/')[2] || 'overview';
+    ui.loadPage(currentPage);
+  };
 
   // Handle browser back/forward
   window.addEventListener('popstate', (e) => {
