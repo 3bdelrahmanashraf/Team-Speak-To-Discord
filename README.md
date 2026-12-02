@@ -49,15 +49,26 @@
 | **3** | Audio Pipeline | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰` **100%** | 7/7 | ✅ **COMPLETE** |
 | **4** | Chat Synchronization | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰` **100%** | 6/6 | ✅ **COMPLETE** |
 | **5** | User & Permission Mgmt | `▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱` **0%** | 0/7 | ⏳ Planned |
-| **6** | Web Dashboard | `▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱` **75%** | 5/6 | 🔄 **In Progress** |
+| **6** | Web Dashboard | `▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱▱▱` **43%** | 3/7 | 🔄 **In Progress** |
 | **7** | Advanced Features | `▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱` **0%** | 0/4 | ⏳ Planned |
 | **8** | Polish & Release | `▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱` **0%** | 0/6 | ⏳ Planned |
 
 <div align="center">
 
-**Overall:** `▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱` **70%** (38/55 tasks)
+**Overall:** `▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱` **64%** (38/59 tasks)
 
 </div>
+
+### Recent Progress (2026-12-02)
+
+- ✅ Web dashboard starts with the bridge and is served on **port 6655**.
+- ✅ Discord OAuth2 login, cookie sessions, logout, and authenticated dashboard routes.
+- ✅ `GET /health` endpoint and Docker healthcheck; the container reports `healthy`.
+- ✅ SPA navigation for `/dashboard`, `/dashboard/channels`, `/dashboard/users`, `/dashboard/roles`, `/dashboard/audit`, and `/dashboard/settings`.
+- ✅ Real-time bridge status over `/ws` (connection state, connected users, link counts).
+- ✅ Configuration API and settings UI (`GET/POST /api/config`).
+- ✅ Dashboard static assets packaged into the Docker image; strict TypeScript build passes.
+- 🔄 Remaining dashboard work: mapping/user/role CRUD, audit-log backend, metrics history, and webhook alerts (tracked in #7).
 
 ---
 
@@ -147,16 +158,17 @@
 
 ---
 
-### Phase 6: Web Dashboard  🔄 **In Progress** (75%)
+### Phase 6: Web Dashboard  🔄 **In Progress** (43%)
 
 | Task | Status |
 |------|--------|
-| Authentication - Discord OAuth2 + TS admin token | ✅ **Done** |
-| Real-time Metrics - Connected users, audio quality, latency | ✅ **Done** |
+| Authentication - Dashboard server, Discord OAuth2, sessions, health | ✅ **Done** |
+| Real-time Metrics - Connected users and bridge status via WebSocket | ✅ **Done** |
 | Configuration UI - Visual bridge configuration | ✅ **Done** |
-| Audit Logs - Searchable action history | ✅ **Done** |
-| User Management - Link/unlink accounts, view stats | ✅ **Done** |
+| Audit Logs - Searchable action history | 🔄 **In Progress** |
+| User Management - Link/unlink accounts, view stats | 🔄 **In Progress** |
 | Channel Mapping - Drag-drop TS↔Discord channel mapping | 🔄 **In Progress** |
+| Alerts & Notifications - Discord webhook alerts | ⏳ Pending |
 
 ---
 
