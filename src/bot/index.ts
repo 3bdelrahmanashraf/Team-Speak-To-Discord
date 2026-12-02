@@ -8,6 +8,7 @@ import { createLogger } from '../shared/utils/logger.js';
 import { BridgeError, ConfigurationError, isOperationalError } from '../shared/utils/errors.js';
 import { createDiscordClient, registerBuiltinCommands, DiscordClient } from '../index.js';
 import { bridgeCore } from '../bridge/index.js';
+import { startWebServer } from '../web/index.js';
 
 // Type helper for EventEmitter listeners that return void
 type EventListener<T> = (event: T) => void;
@@ -39,6 +40,7 @@ declare global {
 
 async function main(): Promise<void> {
   let dcClient: DiscordClient | null = null;
+  let webServer: Awaited<ReturnType<typeof startWebServer>> | null = null;
 
   try {
     // Load and validate configuration first
@@ -109,6 +111,18 @@ async function main(): Promise<void> {
     await bridgeCore.start();
 
     // =======================================================================
+    // Start Web Dashboard
+    // =======================================================================
+    if (config.webDashboard.enabled) {
+      logger.info('Starting web dashboard...');
+      try {
+        webServer = await startWebServer();
+      } catch (error) {
+        logger.error({ error }, 'Failed to start web dashboard');
+      }
+    }
+
+    // =======================================================================
     // Log startup info
     // =======================================================================
     logger.info('Bridge starting');
@@ -123,6 +137,9 @@ async function main(): Promise<void> {
       logger.info({ signal }, `Received ${signal}, shutting down gracefully...`);
 
       try {
+        if (webServer) {
+          await webServer.close();
+        }
         if (bridgeCore) {
           await bridgeCore.stop();
         }

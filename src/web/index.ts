@@ -68,19 +68,37 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
 
   // Session cookie
   await fastify.register(import('@fastify/cookie'), {
-    secret: configManager.get().environment.nodeEnv === 'production'
-      ? process.env['SESSION_SECRET']
-      : 'dev-secret-change-in-production',
+    secret: config.webDashboard.sessionSecret ?? 'dev-secret-change-in-production',
     hook: 'onRequest',
   });
+
+  // Health check (unauthenticated, used by Docker/Kubernetes probes)
+  fastify.get('/health', async () => ({
+    status: 'ok',
+    uptime: process.uptime(),
+    timestamp: new Date().toISOString(),
+  }));
+
+  // Dashboard entry point
+  fastify.get('/', async (request, reply) => reply.redirect('/dashboard'));
 
   // Discord OAuth2 routes
   fastify.get('/auth/discord', async (request, reply) => {
     const config = configManager.get();
-    const redirectUri = `${config.webDashboard.host === '0.0.0.0' ? 'http://localhost' : `http://${config.webDashboard.host}`}:${config.webDashboard.port}/auth/discord/callback`;
+    const oauth = config.webDashboard.discordOAuth;
+    const clientId = oauth?.clientId ?? config.discord.clientId;
+    const redirectUri = oauth?.callbackUrl
+      ?? `${config.webDashboard.host === '0.0.0.0' ? 'http://localhost' : `http://${config.webDashboard.host}`}:${config.webDashboard.port}/auth/discord/callback`;
+
+    if (!oauth?.clientSecret) {
+      logger.error({}, 'Discord OAuth is not configured');
+      return reply.status(503).type('text/plain').send(
+        'Dashboard login is not configured. Set WEB_DASHBOARD_DISCORD_CLIENT_ID and WEB_DASHBOARD_DISCORD_CLIENT_SECRET.',
+      );
+    }
 
     const authUrl = new URL('https://discord.com/oauth2/authorize');
-    authUrl.searchParams.set('client_id', config.discord.clientId);
+    authUrl.searchParams.set('client_id', clientId);
     authUrl.searchParams.set('redirect_uri', redirectUri);
     authUrl.searchParams.set('response_type', 'code');
     authUrl.searchParams.set('scope', 'identify guilds');
@@ -103,7 +121,14 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
 
     try {
       const config = configManager.get();
-      const redirectUri = `${config.webDashboard.host === '0.0.0.0' ? 'http://localhost' : `http://${config.webDashboard.host}`}:${config.webDashboard.port}/auth/discord/callback`;
+      const oauth = config.webDashboard.discordOAuth;
+      const clientId = oauth?.clientId ?? config.discord.clientId;
+      const redirectUri = oauth?.callbackUrl
+        ?? `${config.webDashboard.host === '0.0.0.0' ? 'http://localhost' : `http://${config.webDashboard.host}`}:${config.webDashboard.port}/auth/discord/callback`;
+
+      if (!oauth?.clientSecret) {
+        throw new Error('Discord OAuth is not configured');
+      }
 
       // Exchange code for token
       const tokenResponse = await fetch('https://discord.com/api/oauth2/token', {
@@ -112,8 +137,8 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
           'Content-Type': 'application/x-www-form-urlencoded',
         },
         body: new URLSearchParams({
-          client_id: config.discord.clientId,
-          client_secret: config.discord.token,
+          client_id: clientId,
+          client_secret: oauth.clientSecret,
           grant_type: 'authorization_code',
           code: code as string,
           redirect_uri: redirectUri,
@@ -167,7 +192,7 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
       // Set cookie
       reply.setCookie('session_id', sessionId, {
         httpOnly: true,
-        secure: configManager.get().environment.nodeEnv === 'production',
+        secure: request.protocol === 'https',
         sameSite: 'lax',
         maxAge: 60 * 60 * 24 * 7, // 7 days
         path: '/',
@@ -208,6 +233,11 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
 
   // Protected routes
   fastify.get('/dashboard', { preHandler: authenticate }, async (request, reply) => {
+    return reply.sendFile('dashboard.html');
+  });
+
+  // SPA fallback for client-side routes (e.g. /dashboard/settings)
+  fastify.get('/dashboard/*', { preHandler: authenticate }, async (request, reply) => {
     return reply.sendFile('dashboard.html');
   });
 
