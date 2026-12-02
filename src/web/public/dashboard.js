@@ -905,11 +905,183 @@ const ui = {
 
   async loadSettingsData() {
     try {
-      const response = await fetch('/api/bridge/status');
+      const response = await fetch('/api/config');
       const data = await response.json();
       this.populateSettings(data);
     } catch (error) {
       console.error('Failed to load settings:', error);
+    }
+  },
+
+  populateSettings(data) {
+    // Discord
+    const guildIdEl = document.getElementById('guildId');
+    const botTokenEl = document.getElementById('botToken');
+    if (guildIdEl) guildIdEl.value = data.discord?.guildId || '';
+    if (botTokenEl) botTokenEl.value = data.discord?.token ? '••••••••' : '';
+
+    // TeamSpeak
+    const tsHostEl = document.getElementById('tsHost');
+    const tsPortEl = document.getElementById('tsPort');
+    if (tsHostEl) tsHostEl.value = data.teamspeak?.host || '';
+    if (tsPortEl) tsPortEl.value = data.teamspeak?.queryPort || 10011;
+
+    // Audio
+    const audioQualityEl = document.getElementById('audioQuality');
+    if (audioQualityEl) audioQualityEl.value = data.audio?.quality || 'high';
+
+    // Bridge settings
+    const autoReconnectEl = document.getElementById('autoReconnect');
+    if (autoReconnectEl) autoReconnectEl.checked = data.bridge?.reconnectInterval > 0;
+
+    const autoLinkEl = document.getElementById('autoLink');
+    if (autoLinkEl) autoLinkEl.checked = data.user?.autoLinkOnJoin !== false;
+
+    const syncNicknamesEl = document.getElementById('syncNicknames');
+    if (syncNicknamesEl) syncNicknamesEl.checked = data.user?.nicknameSync !== false;
+
+    const richPresenceEl = document.getElementById('richPresence');
+    if (richPresenceEl) richPresenceEl.checked = data.bridge?.richPresenceEnabled !== false;
+
+    // Audio settings
+    const vadEnabledEl = document.getElementById('vadEnabled');
+    if (vadEnabledEl) vadEnabledEl.checked = data.audio?.vadEnabled !== false;
+
+    const noiseSuppressionEl = document.getElementById('noiseSuppression');
+    if (noiseSuppressionEl) noiseSuppressionEl.checked = data.audio?.noiseSuppressionEnabled !== false;
+
+    // Add event listeners for settings form
+    this.setupSettingsListeners();
+  },
+
+  setupSettingsListeners() {
+    // Audio quality
+    const audioQualityEl = document.getElementById('audioQuality');
+    if (audioQualityEl) {
+      audioQualityEl.addEventListener('change', () => this.saveSetting('audio.quality', audioQualityEl.value));
+    }
+
+    // Audio toggles
+    const vadEnabledEl = document.getElementById('vadEnabled');
+    if (vadEnabledEl) {
+      vadEnabledEl.addEventListener('change', () => this.saveSetting('audio.vadEnabled', vadEnabledEl.checked));
+    }
+
+    const noiseSuppressionEl = document.getElementById('noiseSuppression');
+    if (noiseSuppressionEl) {
+      noiseSuppressionEl.addEventListener('change', () => this.saveSetting('audio.noiseSuppressionEnabled', noiseSuppressionEl.checked));
+    }
+
+    // Bridge settings
+    const autoReconnectEl = document.getElementById('autoReconnect');
+    if (autoReconnectEl) {
+      autoReconnectEl.addEventListener('change', () => this.saveSetting('bridge.reconnectInterval', autoReconnectEl.checked ? 5000 : 0));
+    }
+
+    const autoLinkEl = document.getElementById('autoLink');
+    if (autoLinkEl) {
+      autoLinkEl.addEventListener('change', () => this.saveSetting('user.autoLinkOnJoin', autoLinkEl.checked));
+    }
+
+    const syncNicknamesEl = document.getElementById('syncNicknames');
+    if (syncNicknamesEl) {
+      syncNicknamesEl.addEventListener('change', () => this.saveSetting('user.nicknameSync', syncNicknamesEl.checked));
+    }
+
+    const richPresenceEl = document.getElementById('richPresence');
+    if (richPresenceEl) {
+      richPresenceEl.addEventListener('change', () => this.saveSetting('bridge.richPresenceEnabled', richPresenceEl.checked));
+    }
+
+    // Audio settings
+    const vadEnabledEl = document.getElementById('vadEnabled');
+    if (vadEnabledEl) {
+      vadEnabledEl.addEventListener('change', () => this.saveSetting('audio.vadEnabled', vadEnabledEl.checked));
+    }
+
+    const noiseSuppressionEl = document.getElementById('noiseSuppression');
+    if (noiseSuppressionEl) {
+      noiseSuppressionEl.addEventListener('change', () => this.saveSetting('audio.noiseSuppressionEnabled', noiseSuppressionEl.checked));
+    }
+  },
+
+  async saveSetting(path, value) {
+    try {
+      const response = await fetch('/api/config', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ [path]: value }),
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        this.showToast(`Setting saved: ${path}`, 'success');
+      } else {
+        this.showToast(`Failed to save: ${result.error}`, 'error');
+      }
+    } catch (error) {
+      console.error('Failed to save setting:', error);
+      this.showToast('Failed to save setting', 'error');
+    }
+  },
+
+  async saveAllSettings() {
+    // Collect all form values and save
+    const updates = {};
+
+    // Discord
+    const guildIdEl = document.getElementById('guildId');
+    if (guildIdEl && guildIdEl.value) updates['discord.guildId'] = guildIdEl.value;
+
+    // TeamSpeak
+    const tsHostEl = document.getElementById('tsHost');
+    if (tsHostEl && tsHostEl.value) updates['teamspeak.host'] = tsHostEl.value;
+
+    const tsPortEl = document.getElementById('tsPort');
+    if (tsPortEl && tsPortEl.value) updates['teamspeak.queryPort'] = parseInt(tsPortEl.value, 10);
+
+    // Audio
+    const audioQualityEl = document.getElementById('audioQuality');
+    if (audioQualityEl) updates['audio.quality'] = audioQualityEl.value;
+
+    // Bridge
+    const autoReconnectEl = document.getElementById('autoReconnect');
+    if (autoReconnectEl) updates['bridge.reconnectInterval'] = autoReconnectEl.checked ? 5000 : 0;
+
+    const autoLinkEl = document.getElementById('autoLink');
+    if (autoLinkEl) updates['user.autoLinkOnJoin'] = autoLinkEl.checked;
+
+    const syncNicknamesEl = document.getElementById('syncNicknames');
+    if (syncNicknamesEl) updates['user.nicknameSync'] = syncNicknamesEl.checked;
+
+    const richPresenceEl = document.getElementById('richPresence');
+    if (richPresenceEl) updates['bridge.richPresenceEnabled'] = richPresenceEl.checked;
+
+    // Audio settings
+    const vadEnabled = document.getElementById('vadEnabled');
+    if (vadEnabled) updates['audio.vadEnabled'] = vadEnabled.checked;
+
+    const noiseSuppression = document.getElementById('noiseSuppression');
+    if (noiseSuppression) updates['audio.noiseSuppressionEnabled'] = noiseSuppression.checked;
+
+    try {
+      const response = await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates),
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        this.showToast('All settings saved successfully', 'success');
+      } else {
+        this.showToast(`Failed to save: ${result.error}`, 'error');
+      }
+    } catch (error) {
+      console.error('Failed to save settings:', error);
+      this.showToast('Failed to save settings', 'error');
     }
   },
 

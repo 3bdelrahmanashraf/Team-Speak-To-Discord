@@ -3,7 +3,7 @@
  * Loads, validates, and provides access to configuration
  */
 
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ConfigSchema, type Config, type DiscordConfig, type TeamSpeakConfig, type AudioConfig, type ChatConfig, type UserConfig, type BridgeConfig, type DatabaseConfig, type RedisConfig, type WebDashboardConfig } from '../../config/schema.js';
 import { fileURLToPath } from 'node:url';
@@ -182,6 +182,119 @@ class ConfigManager {
     this.initialized = false;
     this.config = null;
     return this.load(options);
+  }
+
+  /**
+   * Save configuration to .env file
+   * Only saves environment-variable-configurable values
+   */
+  saveToEnv(envPath: string = resolve(__dirname, '../../.env')): void {
+    if (!this.config) {
+      throw new Error('No configuration loaded to save');
+    }
+
+    const lines: string[] = [];
+    const config = this.config;
+
+    // Helper to write a section
+    const writeSection = (prefix: string, obj: Record<string, unknown>, requiredKeys: string[] = []) => {
+      for (const [key, value] of Object.entries(obj)) {
+        const envKey = `${prefix}${key.toUpperCase()}`;
+        if (value !== undefined && value !== null && value !== '') {
+          // Skip sensitive keys that shouldn't be written
+          if (['password', 'secret', 'token', 'key'].some(s => key.toLowerCase().includes(s))) {
+            // Still write but mark as sensitive
+            lines.push(`${envKey}=${this.stringifyValue(value)} # SENSITIVE`);
+          } else {
+            lines.push(`${envKey}=${this.stringifyValue(value)}`);
+          }
+        } else if (requiredKeys.includes(key)) {
+          lines.push(`${envKey}=`);
+        }
+      }
+    };
+
+    // Write header
+    lines.push('# TeamSpeak to Discord Bridge Configuration');
+    lines.push(`# Generated on ${new Date().toISOString()}`);
+    lines.push('');
+
+    // Discord
+    lines.push('# Discord Configuration');
+    writeSection('DISCORD_', config.discord, ['token', 'clientId', 'guildId']);
+    lines.push('');
+
+    // TeamSpeak
+    lines.push('# TeamSpeak Configuration');
+    writeSection('TS_', config.teamspeak, ['host', 'username', 'password']);
+    lines.push('');
+
+    // Audio
+    lines.push('# Audio Configuration');
+    writeSection('AUDIO_', config.audio);
+    lines.push('');
+
+    // Chat
+    lines.push('# Chat Configuration');
+    writeSection('CHAT_', config.chat);
+    lines.push('');
+
+    // User
+    lines.push('# User Configuration');
+    writeSection('USER_', config.user);
+    lines.push('');
+
+    // Bridge
+    lines.push('# Bridge Configuration');
+    writeSection('BRIDGE_', config.bridge);
+    lines.push('');
+
+    // Database
+    lines.push('# Database Configuration');
+    writeSection('DATABASE_', config.database);
+    lines.push('');
+
+    // Redis
+    lines.push('# Redis Configuration');
+    writeSection('REDIS_', config.redis);
+    lines.push('');
+
+    // Web Dashboard
+    lines.push('# Web Dashboard Configuration');
+    writeSection('WEB_DASHBOARD_', config.webDashboard);
+    lines.push('');
+
+    // Environment
+    lines.push('# Environment');
+    lines.push(`NODE_ENV=${config.environment}`);
+    lines.push('');
+
+    writeFileSync(envPath, lines.join('\n'), 'utf-8');
+
+    // Reload to pick up changes
+    this.reload();
+  }
+
+  /**
+   * Stringify value for .env file
+   */
+  private stringifyValue(value: unknown): string {
+    if (typeof value === 'string') {
+      // Escape special characters
+      return value.includes(' ') || value.includes('=') || value.includes('#')
+        ? `"${value.replace(/"/g, '\\"')}"`
+        : value;
+    }
+    if (typeof value === 'boolean' || typeof value === 'number') {
+      return String(value);
+    }
+    if (Array.isArray(value)) {
+      return JSON.stringify(value);
+    }
+    if (typeof value === 'object' && value !== null) {
+      return JSON.stringify(value);
+    }
+    return String(value);
   }
 
   /**

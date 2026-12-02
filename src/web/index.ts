@@ -11,6 +11,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { createServer } from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { resolve } from 'node:path';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -308,6 +309,120 @@ export async function startWebServer(): Promise<Fastify.FastifyInstance> {
   fastify.get('/api/audit', { preHandler: authenticate }, async (request, reply) => {
     // TODO: implement in bridge core
     return [];
+  });
+
+  // Config management API
+  fastify.get('/api/config', { preHandler: authenticate }, async (request, reply) => {
+    const config = configManager.get();
+    // Return sanitized config (without sensitive values)
+    return {
+      discord: {
+        clientId: config.discord.clientId,
+        guildId: config.discord.guildId,
+        intents: config.discord.intents,
+      },
+      teamspeak: {
+        host: config.teamspeak.host,
+        queryPort: config.teamspeak.queryPort,
+        username: config.teamspeak.username,
+        serverId: config.teamspeak.serverId,
+        nickname: config.teamspeak.nickname,
+        useTS5: config.teamspeak.useTS5,
+        ts5WebsocketPort: config.teamspeak.ts5WebsocketPort,
+        reconnectInterval: config.teamspeak.reconnectInterval,
+        maxReconnectAttempts: config.teamspeak.maxReconnectAttempts,
+      },
+      audio: config.audio,
+      chat: config.chat,
+      user: config.user,
+      bridge: config.bridge,
+      database: {
+        url: config.database.url,
+        poolSize: config.database.poolSize,
+        ssl: config.database.ssl,
+      },
+      redis: {
+        url: config.redis.url,
+        keyPrefix: config.redis.keyPrefix,
+        connectionTimeout: config.redis.connectionTimeout,
+      },
+      webDashboard: {
+        enabled: config.webDashboard.enabled,
+        port: config.webDashboard.port,
+        host: config.webDashboard.host,
+        corsOrigins: config.webDashboard.corsOrigins,
+      },
+      environment: config.environment,
+    };
+  });
+
+  fastify.post('/api/config', { preHandler: authenticate }, async (request, reply) => {
+    const updates = request.body as Record<string, unknown>;
+    const config = configManager.get();
+
+    // Helper to update nested object
+    const updateNested = (target: Record<string, unknown>, path: string, value: unknown) => {
+      const keys = path.split('.');
+      let current: Record<string, unknown> = target;
+      for (let i = 0; i < keys.length - 1; i++) {
+        if (!(keys[i] in current) || typeof current[keys[i]] !== 'object') {
+          current[keys[i]] = {};
+        }
+        current = current[keys[i]] as Record<string, unknown>;
+      }
+      current[keys[keys.length - 1]] = value;
+    };
+
+    // Update config object
+    for (const [path, value] of Object.entries(updates)) {
+      updateNested(config as any, path, value);
+    }
+
+    // Validate updated config
+    const { ConfigSchema } = await import('../../config/schema.js');
+    const result = ConfigSchema.safeParse(config);
+    if (!result.success) {
+      return reply.status(400).send({
+        success: false,
+        error: 'Validation failed',
+        details: result.error.errors.map(e => `${e.path.join('.')}: ${e.message}`).join('\n'),
+      });
+    }
+
+    // Save to .env file
+    try {
+      configManager.saveToEnv();
+      return { success: true, message: 'Configuration saved. Some changes require a restart to take effect.' };
+    } catch (error) {
+      logger.error({ error }, 'Failed to save config');
+      return reply.status(500).send({ success: false, error: 'Failed to save configuration' });
+    }
+  });
+
+  fastify.get('/api/config/schema', { preHandler: authenticate }, async (request, reply) => {
+    // Return schema for UI form generation
+    const { ConfigSchema } = await import('../../config/schema.js');
+    const shape = ConfigSchema.shape;
+    const getFields = (schema: any, prefix = ''): Record<string, any> => {
+      const fields: Record<string, any> = {};
+      for (const [key, value] of Object.entries(schema.shape || {})) {
+        const fullPath = prefix ? `${prefix}.${key}` : key;
+        if (value._def?.typeName === 'ZodObject') {
+          Object.assign(fields, getFields(value, fullPath));
+        } else {
+          fields[fullPath] = {
+            type: value._def?.typeName || 'unknown',
+            required: !value.isOptional?.(),
+            default: value._def?.defaultValue?.(),
+            description: value._def?.description,
+          };
+        }
+      }
+      return fields;
+    };
+
+    const fields = getFields(ConfigSchema);
+    return { fields };
   });
 
   // WebSocket for real-time updates
