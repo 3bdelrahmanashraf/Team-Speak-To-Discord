@@ -33,18 +33,11 @@ RUN addgroup -g 1001 -S nodejs && \
 # Copy package files
 COPY package*.json ./
 
-# Install production dependencies (with native modules from builder)
-RUN npm ci --omit=dev
+# Copy ALL node_modules from builder (includes compiled native modules)
+COPY --from=builder /app/node_modules ./node_modules
 
-# Copy built files and native modules from builder
+# Copy built files
 COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/node_modules/@discordjs/opus ./node_modules/@discordjs/opus
-COPY --from=builder /app/node_modules/@discordjs/voice ./node_modules/@discordjs/voice
-COPY --from=builder /app/node_modules/opus ./node_modules/opus
-COPY --from=builder /app/node_modules/node-addon-api ./node_modules/node-addon-api
-COPY --from=builder /app/node_modules/bindings ./node_modules/bindings
-COPY --from=builder /app/node_modules/prebuild-install ./node_modules/prebuild-install
-COPY --from=builder /app/node_modules/npm-run-path ./node_modules/npm-run-path
 
 # Copy dashboard static assets (not emitted by tsc)
 COPY --from=builder /app/src/web/public ./dist/src/web/public
