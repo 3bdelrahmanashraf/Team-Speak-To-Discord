@@ -107,6 +107,15 @@ export class TS3QueryClient extends EventEmitter {
     return this.state === 'connected' && this.socket !== null && !this.socket.destroyed;
   }
 
+  /**
+   * Check if we can send commands - allows sending during 'connecting' state
+   * when socket is live but authentication hasn't completed yet.
+   */
+  private canSendCommand(): boolean {
+    return this.socket !== null && !this.socket.destroyed &&
+      (this.state === 'connecting' || this.state === 'connected');
+  }
+
   async disconnect(): Promise<void> {
     this.isShuttingDown = true;
     this.clearTimers();
@@ -171,7 +180,7 @@ export class TS3QueryClient extends EventEmitter {
   // ========================================================================
 
   async sendCommand(command: string, params: Record<string, string | number | boolean> = {}): Promise<TS3QueryResponse> {
-    if (!this.isConnected()) {
+    if (!this.canSendCommand()) {
       throw new ConnectionError('Not connected', this.config.host, (this.config.queryPort ?? 10011), true);
     }
 
@@ -201,7 +210,7 @@ export class TS3QueryClient extends EventEmitter {
   }
 
   async sendCommandRaw(command: string): Promise<TS3QueryResponse> {
-    if (!this.isConnected()) {
+    if (!this.canSendCommand()) {
       throw new ConnectionError('Not connected', this.config.host, (this.config.queryPort ?? 10011), true);
     }
 
