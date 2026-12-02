@@ -78,7 +78,7 @@ services:
           memory: 512M
           cpus: '0.5'
     healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://localhost:6655/health', (r) => { if (r.statusCode !== 200) process.exit(1) })"]
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:6655/health', (r) => { r.resume(); process.exit(r.statusCode === 200 ? 0 : 1); }).on('error', () => process.exit(1))"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -283,7 +283,7 @@ spec:
     app: teamspeak-discord-bridge
   ports:
   - port: 6655
-    targetPort: 3000
+    targetPort: 6655
   type: ClusterIP
 ---
 apiVersion: v1
