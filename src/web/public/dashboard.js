@@ -33,82 +33,10 @@ const state = {
 };
 
 // ==========================================================================
-// DOM Elements
+// DOM Elements (cached in init)
 // ==========================================================================
 
-const elements = {
-  // Sidebar
-  sidebar: document.getElementById('sidebar'),
-  sidebarToggle: document.getElementById('sidebarToggle'),
-  connectionStatus: document.getElementById('connectionStatus'),
-  connectionText: document.getElementById('connectionText'),
-  versionNumber: document.getElementById('versionNumber'),
-  themeToggle: document.getElementById('themeToggle'),
-
-  // Top bar
-  pageTitle: document.getElementById('pageTitle'),
-  searchInput: document.getElementById('searchInput'),
-  notificationsBtn: document.getElementById('notificationsBtn'),
-  notificationBadge: document.getElementById('notificationBadge'),
-  userAvatarBtn: document.getElementById('userAvatarBtn'),
-  userAvatar: document.getElementById('userAvatar'),
-  userDropdown: document.getElementById('userDropdown'),
-  dropdownAvatar: document.getElementById('dropdownAvatar'),
-  dropdownUsername: document.getElementById('dropdownUsername'),
-  dropdownRole: document.getElementById('dropdownRole'),
-  userMenu: document.getElementById('userMenu'),
-  userDropdown: document.getElementById('userDropdown'),
-  logoutBtn: document.getElementById('logoutBtn'),
-
-  // Stats
-  statTsUsers: document.getElementById('stat-ts-users'),
-  statDcUsers: document.getElementById('stat-dc-users'),
-  statChannels: document.getElementById('stat-channels'),
-  statLinks: document.getElementById('stat-links'),
-  trendTsUsers: document.getElementById('trend-ts-users'),
-  trendDcUsers: document.getElementById('trend-dc-users'),
-  trendValueTs: document.getElementById('trend-value-ts'),
-  trendValueDc: document.getElementById('trend-value-dc'),
-
-  // Charts
-  connectionChart: document.getElementById('connectionChart'),
-  latencyChart: document.getElementById('latencyChart'),
-  timeRange: document.getElementById('timeRange'),
-  latencyRange: document.getElementById('latencyRange'),
-
-  // Activity
-  activityList: document.getElementById('activityList'),
-  viewAllActivity: document.getElementById('viewAllActivity'),
-
-  // Pages
-  pages: document.querySelectorAll('.page'),
-
-  // Navigation
-  navLinks: document.querySelectorAll('.nav-link'),
-
-  // Modals
-  channelModal: document.getElementById('channelModal'),
-  userModal: document.getElementById('userModal'),
-  roleModal: document.getElementById('roleModal'),
-  closeChannelModal: document.getElementById('closeChannelModal'),
-  closeUserModal: document.getElementById('closeUserModal'),
-  closeRoleModal: document.getElementById('closeRoleModal'),
-  cancelChannelModal: document.getElementById('cancelChannelModal'),
-  cancelUserModal: document.getElementById('cancelUserModal'),
-  cancelRoleModal: document.getElementById('cancelRoleModal'),
-  channelForm: document.getElementById('channelForm'),
-  userForm: document.getElementById('userForm'),
-  roleForm: document.getElementById('roleForm'),
-  saveChannelBtn: document.getElementById('saveChannelBtn'),
-  saveUserBtn: document.getElementById('saveUserBtn'),
-  saveRoleBtn: document.getElementById('saveRoleBtn'),
-
-  // Toast
-  toastContainer: document.getElementById('toastContainer'),
-
-  // Page content
-  pageContent: document.getElementById('pageContent'),
-};
+let elements = {};
 
 // ==========================================================================
 // Utility Functions
@@ -658,7 +586,64 @@ const charts = {
 // ==========================================================================
 
 const ui = {
+  cacheElements() {
+    elements = {
+      sidebar: document.getElementById('sidebar'),
+      sidebarToggle: document.getElementById('sidebarToggle'),
+      connectionStatus: document.getElementById('connectionStatus'),
+      connectionText: document.getElementById('connectionText'),
+      versionNumber: document.getElementById('versionNumber'),
+      themeToggle: document.getElementById('themeToggle'),
+      pageTitle: document.getElementById('pageTitle'),
+      searchInput: document.getElementById('searchInput'),
+      notificationsBtn: document.getElementById('notificationsBtn'),
+      notificationBadge: document.getElementById('notificationBadge'),
+      userAvatarBtn: document.getElementById('userAvatarBtn'),
+      userAvatar: document.getElementById('userAvatar'),
+      userDropdown: document.getElementById('userDropdown'),
+      dropdownAvatar: document.getElementById('dropdownAvatar'),
+      dropdownUsername: document.getElementById('dropdownUsername'),
+      dropdownRole: document.getElementById('dropdownRole'),
+      userMenu: document.getElementById('userMenu'),
+      logoutBtn: document.getElementById('logoutBtn'),
+      statTsUsers: document.getElementById('stat-ts-users'),
+      statDcUsers: document.getElementById('stat-dc-users'),
+      statChannels: document.getElementById('stat-channels'),
+      statLinks: document.getElementById('stat-links'),
+      trendTsUsers: document.getElementById('trend-ts-users'),
+      trendDcUsers: document.getElementById('trend-dc-users'),
+      trendValueTs: document.getElementById('trend-value-ts'),
+      trendValueDc: document.getElementById('trend-value-dc'),
+      connectionChart: document.getElementById('connectionChart'),
+      latencyChart: document.getElementById('latencyChart'),
+      timeRange: document.getElementById('timeRange'),
+      latencyRange: document.getElementById('latencyRange'),
+      activityList: document.getElementById('activityList'),
+      viewAllActivity: document.getElementById('viewAllActivity'),
+      pages: document.querySelectorAll('.page'),
+      navLinks: document.querySelectorAll('.nav-link'),
+      channelModal: document.getElementById('channelModal'),
+      userModal: document.getElementById('userModal'),
+      roleModal: document.getElementById('roleModal'),
+      closeChannelModal: document.getElementById('closeChannelModal'),
+      closeUserModal: document.getElementById('closeUserModal'),
+      closeRoleModal: document.getElementById('closeRoleModal'),
+      cancelChannelModal: document.getElementById('cancelChannelModal'),
+      cancelUserModal: document.getElementById('cancelUserModal'),
+      cancelRoleModal: document.getElementById('cancelRoleModal'),
+      channelForm: document.getElementById('channelForm'),
+      userForm: document.getElementById('userForm'),
+      roleForm: document.getElementById('roleForm'),
+      saveChannelBtn: document.getElementById('saveChannelBtn'),
+      saveUserBtn: document.getElementById('saveUserBtn'),
+      saveRoleBtn: document.getElementById('saveRoleBtn'),
+      toastContainer: document.getElementById('toastContainer'),
+      pageContent: document.getElementById('pageContent'),
+    };
+  },
+
   init() {
+    this.cacheElements();
     this.bindEvents();
     this.loadTheme();
     this.setupSidebar();
