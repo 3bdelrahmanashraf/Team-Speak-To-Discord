@@ -317,7 +317,13 @@ const wsManager = {
   },
 
   updateState(payload) {
-    state.connection = { ...state.connection, ...payload };
+    // The server sends the bridge state as `state` (e.g. "connected"),
+    // while the UI tracks the WebSocket connection as `status`.
+    const next = { ...payload };
+    if (next.state && !next.status) {
+      next.status = next.state;
+    }
+    state.connection = { ...state.connection, ...next };
     this.renderConnectionState();
     this.updateStatsDisplay();
   },
@@ -856,7 +862,7 @@ const ui = {
         tsUsers: data.tsUsers || 0,
         dcUsers: data.dcUsers || 0,
         channels: data.channels || 0,
-        links: data.userLinks || 0,
+        links: data.users || 0,
       });
     } catch (error) {
       console.error('Failed to load overview data:', error);
