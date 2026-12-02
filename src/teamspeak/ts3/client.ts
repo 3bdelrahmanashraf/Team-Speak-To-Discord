@@ -1012,6 +1012,28 @@ export class TS3QueryClient extends EventEmitter {
         this.clientId = whoami['client_id'] || '';
       }
 
+      // Fetch initial client list to populate connected users
+      try {
+        const clients = await this.getClientList();
+        logger.info({ count: clients.length }, 'Fetched initial client list');
+        // Emit connect events for existing clients so bridge can track them
+        for (const client of clients) {
+          if (client.client_type === '0') { // Only real clients, not query bots
+            tsEventEmitter.emit('client:connect', {
+              reasonid: 0,
+              reasonmsg: 'ok',
+              clid: client.clid,
+              client_nickname: client.client_nickname,
+              client_unique_identifier: client.client_unique_identifier,
+              client_database_id: client.client_database_id,
+              client_type: client.client_type,
+            });
+          }
+        }
+      } catch (error) {
+        logger.warn({ error: String(error) }, 'Failed to fetch initial client list');
+      }
+
       this.setState('connected');
       logger.info({}, 'TeamSpeak 3 Query initialization complete');
     } catch (error) {
