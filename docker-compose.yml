@@ -14,10 +14,12 @@ services:
     volumes:
       - ./data:/app/data
       - ./logs:/app/logs
+    ports:
+      - "6655:6655"
     networks:
       - bridge-network
     healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://localhost:6655/health', (r) => { if (r.statusCode !== 200) process.exit(1) })"]
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:6655/health', (r) => { r.resume(); process.exit(r.statusCode === 200 ? 0 : 1); }).on('error', () => process.exit(1))"]
       interval: 30s
       timeout: 10s
       retries: 3

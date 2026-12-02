@@ -94,9 +94,9 @@ export const RedisConfigSchema = z.object({
 });
 export const WebDashboardConfigSchema = z.object({
     enabled: z.boolean().default(true),
-    port: z.number().int().positive().default(3000),
+    port: z.number().int().positive().default(6655),
     host: z.string().default('0.0.0.0'),
-    corsOrigins: z.array(z.string()).default(['http://localhost:3000']),
+    corsOrigins: z.array(z.string()).default(['http://localhost:6655']),
     sessionSecret: z.string().min(32).optional(),
     discordOAuth: z.object({
         clientId: z.string().optional(),

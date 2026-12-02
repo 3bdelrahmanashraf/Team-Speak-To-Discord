@@ -36,6 +36,9 @@ RUN npm ci --omit=dev --ignore-scripts
 # Copy built files
 COPY --from=builder /app/dist ./dist
 
+# Copy dashboard static assets (not emitted by tsc)
+COPY --from=builder /app/src/web/public ./dist/src/web/public
+
 # Copy config template
 COPY config/example.env ./config.example.env
 
