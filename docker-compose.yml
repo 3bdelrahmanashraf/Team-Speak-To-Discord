@@ -9,8 +9,6 @@ services:
     restart: unless-stopped
     environment:
       - NODE_ENV=production
-    env_file:
-      - .env
     volumes:
       - ./data:/app/data
       - ./logs:/app/logs
